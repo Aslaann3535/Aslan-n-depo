@@ -1,4 +1,7 @@
-# Roblox Horror Game – Tasarım Planı
+# Ward 13 – Tasarım Planı
+
+**Oyunun adı: Ward 13** (alternatif: The Last Hospital)
+Hikâye fikri: Hastanede resmi olarak var olmayan, gizli deneylerin yapıldığı 13. koğuş.
 
 > Durum: Fikir aşaması. Haftalık limit sıfırlanınca kodlamaya başlanacak.
 
@@ -33,5 +36,4 @@
 - Odalar hazır şablonlardan kodla rastgele dizilir
 
 ## Açık konular
-- Oyunun ismi (öneriler: Ward 13, The Experiment, St. Mercy Hospital, Patient Zero, Room 404, Lights Out Ward)
 - 5 yaratığın tek tek tasarımı (isim, görünüş, davranış)
