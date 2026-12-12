@@ -1,9 +1,12 @@
--- Yaratık modelleri (şimdilik bloklardan; görseller yapılınca modellerle değişecek).
+-- Yaratık modelleri.
 -- Gezgin: uzun, sıska, gözleri sargılı bir hasta. Görmez, duyar.
+--   ServerStorage.Assets.Hunter varsa (Blender'dan gelen model, horror-game/blender/hunter.py) o kullanılır,
+--   yoksa bloklardan yapılmış yedek model.
 -- Boss: iri, maskeli, kırmızı gözlü bir doktor. Boynunda kanadın anahtarı asılı.
 -- Uzuvlar Motor6D ile bağlıdır; istemci yürüme hareketini kendisi oynatır (Creatures istemci modülü).
 -- Model, "Root" parçasına bağlı AlignPosition/AlignOrientation ile sunucuda hareket ettirilir.
 local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local CreatureModels = {}
 
@@ -110,8 +113,179 @@ local function finish(model: Model, root: Part, hip: number, head: BasePart, key
 	}
 end
 
+-- Blender modeli: parçalar "<Grup>_<Malzeme>", işaretler Origin/RootPoint/Front/J_<eklem>.
+-- İşaretlerden modelin yönü ve ölçeği bulunur, Studio'ya nasıl gelmiş olursa olsun yaratığın ölçüsüne getirilir.
+local GROUPS = { Pelvis = true, Torso = true, Head = true, LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true }
+local JOINTS = { "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip" }
+local LOOK: { [string]: { Color3 | Enum.Material } } = {
+	Skin = { rgb(150, 160, 136), M.SmoothPlastic },
+	Gown = { rgb(118, 132, 136), M.Fabric },
+	Bandage = { rgb(186, 176, 150), M.Fabric },
+	Blood = { rgb(88, 10, 8), M.SmoothPlastic },
+	Mouth = { rgb(22, 4, 4), M.SmoothPlastic },
+	Teeth = { rgb(196, 180, 136), M.SmoothPlastic },
+	Nails = { rgb(45, 38, 30), M.SmoothPlastic },
+	Band = { rgb(225, 225, 218), M.SmoothPlastic },
+	Dirt = { rgb(62, 46, 32), M.SmoothPlastic },
+}
+
+type Piece = { source: BasePart, group: string, kind: string, cframe: CFrame, size: Vector3 }
+export type Asset = { pieces: { Piece }, joints: { [string]: Vector3 } }
+
+-- Ham modeli okur; eksik bir şey varsa nedenini söyler ve nil döner (yedek model kullanılır).
+function CreatureModels.readAsset(asset: Instance, hip: number): (Asset?, string?)
+	local markers: { [string]: Vector3 } = {}
+	local meshes: { BasePart } = {}
+	for _, d in asset:GetDescendants() do
+		if d:IsA("BasePart") then
+			local name = d.Name
+			if name == "Origin" or name == "RootPoint" or name == "Front" or string.sub(name, 1, 2) == "J_" then
+				markers[name] = d.Position
+			else
+				local group = string.match(name, "^(%a+)_%a+")
+				if group and GROUPS[group] then
+					table.insert(meshes, d)
+				end
+			end
+		end
+	end
+	for _, name in { "Origin", "RootPoint", "Front" } do
+		if not markers[name] then
+			return nil, "işaret yok: " .. name
+		end
+	end
+	for _, j in JOINTS do
+		if not markers["J_" .. j] then
+			return nil, "eklem işareti yok: J_" .. j
+		end
+	end
+	if #meshes == 0 then
+		return nil, "parça yok"
+	end
+	local origin = markers.Origin
+	local upVec = markers.RootPoint - origin
+	local measured = upVec.Magnitude
+	if measured < 1e-4 then
+		return nil, "Origin ve RootPoint aynı yerde"
+	end
+	local up = upVec.Unit
+	local fwd = markers.Front - origin
+	fwd -= up * fwd:Dot(up)
+	if fwd.Magnitude < 1e-4 then
+		return nil, "Front işareti yanlış yerde"
+	end
+	local back = -fwd.Unit
+	local frame = CFrame.fromMatrix(origin, up:Cross(back), up, back)
+	local scale = hip / measured
+
+	local joints = {}
+	for _, j in JOINTS do
+		joints[j] = frame:PointToObjectSpace(markers["J_" .. j]) * scale
+	end
+	local pieces = {}
+	for _, mesh in meshes do
+		local group, kind = string.match(mesh.Name, "^(%a+)_(%a+)")
+		local rel = frame:ToObjectSpace(mesh.CFrame)
+		table.insert(pieces, {
+			source = mesh,
+			group = group :: string,
+			kind = kind :: string,
+			cframe = CFrame.new(rel.Position * scale) * rel.Rotation,
+			size = mesh.Size * scale,
+		})
+	end
+	return { pieces = pieces, joints = joints }, nil
+end
+
+local hunterAsset: Asset? = nil
+local hunterChecked = false
+
+local function loadHunterAsset(hip: number): Asset?
+	if not hunterChecked then
+		hunterChecked = true
+		local folder = ServerStorage:FindFirstChild("Assets")
+		local asset = folder and folder:FindFirstChild("Hunter")
+		if asset then
+			local data, problem = CreatureModels.readAsset(asset, hip)
+			if data then
+				hunterAsset = data
+			else
+				warn("[Ward13] Assets.Hunter kullanılamadı (" .. tostring(problem) .. "), blok model kullanılıyor")
+			end
+		end
+	end
+	return hunterAsset
+end
+
+-- Blender modelinden yaratık: görünmez gövde parçalarına (eklemlerin bağlandığı) mesh'ler kaynaklanır.
+local function hunterFromAsset(data: Asset, hip: number): Rig
+	local model, root = newRig("Hunter", "hunter", hip, Vector3.new(1.6, 0.6, 0.8))
+	local j = data.joints
+	local function proxy(name: string, at: Vector3): Part
+		local p = part(model, name, Vector3.new(0.3, 0.3, 0.3), CFrame.new(at), rgb(0, 0, 0), M.SmoothPlastic)
+		p.Transparency = 1
+		return p
+	end
+	local torso = proxy("Torso", Vector3.new(0, (j.Waist.Y + j.Neck.Y) / 2, 0))
+	local head = proxy("Head", j.Neck + Vector3.new(0, 0.85, -0.05))
+	local bones: { [string]: BasePart } = {
+		Pelvis = root,
+		Torso = torso,
+		Head = head,
+		LeftArm = proxy("LeftArm", j.LeftShoulder - Vector3.new(0, 1.8, 0)),
+		RightArm = proxy("RightArm", j.RightShoulder - Vector3.new(0, 1.8, 0)),
+		LeftLeg = proxy("LeftLeg", Vector3.new(j.LeftHip.X, j.LeftHip.Y / 2, j.LeftHip.Z)),
+		RightLeg = proxy("RightLeg", Vector3.new(j.RightHip.X, j.RightHip.Y / 2, j.RightHip.Z)),
+	}
+	for _, piece in data.pieces do
+		local mesh = piece.source:Clone()
+		for _, child in mesh:GetChildren() do
+			if not child:IsA("DataModelMesh") then
+				child:Destroy() -- içe aktarmadan gelen SurfaceAppearance, kaynak vb.
+			end
+		end
+		mesh.Name = piece.group .. "_" .. piece.kind
+		mesh.Anchored = false
+		mesh.CanCollide = false
+		mesh.CanQuery = false
+		mesh.CanTouch = false
+		mesh.Massless = true
+		mesh.CastShadow = piece.kind == "Skin" or piece.kind == "Gown"
+		mesh.Size = piece.size
+		mesh.CFrame = piece.cframe
+		local look = LOOK[piece.kind]
+		if look then
+			mesh.Color = look[1] :: Color3
+			mesh.Material = look[2] :: Enum.Material
+		end
+		if mesh:IsA("MeshPart") then
+			mesh.TextureID = ""
+		end
+		mesh.Parent = model
+		attach(bones[piece.group], mesh)
+	end
+	joint("LeftHip", root, bones.LeftLeg, j.LeftHip)
+	joint("RightHip", root, bones.RightLeg, j.RightHip)
+	joint("Waist", root, torso, j.Waist)
+	joint("Neck", torso, head, j.Neck)
+	joint("LeftShoulder", torso, bones.LeftArm, j.LeftShoulder)
+	joint("RightShoulder", torso, bones.RightArm, j.RightShoulder)
+
+	local glow = Instance.new("PointLight")
+	glow.Color = rgb(255, 70, 50)
+	glow.Range = 7
+	glow.Brightness = 0.3
+	glow.Shadows = false
+	glow.Parent = head
+	return finish(model, root, hip, head, nil)
+end
+
 function CreatureModels.hunter(): Rig
 	local hip = 3.4
+	local data = loadHunterAsset(hip)
+	if data then
+		return hunterFromAsset(data, hip)
+	end
 	local model, root = newRig("Hunter", "hunter", hip, Vector3.new(1.6, 0.6, 0.8))
 	local skin = rgb(176, 170, 152)
 	local gown = rgb(168, 165, 150)
