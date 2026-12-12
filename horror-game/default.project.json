@@ -1,0 +1,43 @@
+{
+  "name": "Ward13",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "GlobalShadows": true,
+        "ClockTime": 0,
+        "Brightness": 0,
+        "Ambient": [0.02, 0.02, 0.03],
+        "OutdoorAmbient": [0.03, 0.03, 0.04],
+        "EnvironmentDiffuseScale": 0,
+        "EnvironmentSpecularScale": 0.2
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.45,
+          "Haze": 2.5,
+          "Color": [0.18, 0.2, 0.2],
+          "Decay": [0.08, 0.09, 0.09]
+        }
+      }
+    }
+  }
+}
