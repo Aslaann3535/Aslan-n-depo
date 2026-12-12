@@ -70,7 +70,7 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 - **Co-op:** 2-4 kişi
 - **Can:** 3 vuruş (Kabus'ta 1)
 - **Ölüm:** Canı biten oyuncu birkaç saniye sonra öldüğü kanadın girişinde doğar, ceza olarak bir eşyasını kaybeder (envanter gelince).
-- **Mekanikler:** Fener + pil, saklanma (dolap, yatak altı), anahtar/eşya toplama, koşma + stamina
+- **Mekanikler:** Fener + pil (el feneri sağ elde, birinci şahısta ekranda görünür; pil azalınca titrer), saklanma (dolap, yatak altı), anahtar/eşya toplama, koşma + stamina
 - **Bulmacalar:** Sigorta/elektrik, iki kişilik (biri kolu tutar, öteki geçer), doğru hasta dosyasını bulma
 - **Envanter:** 6 slot
 - **Eşyalar:**

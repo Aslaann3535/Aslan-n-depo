@@ -1,11 +1,12 @@
 -- Oyuncu ayarları: 3 can, karakter yükleme ve yeniden doğma, fener ve pil.
--- Pil sunucuda tutulur (Battery özelliği), fener ışığı başı ışığı olarak herkese görünür.
+-- Pil sunucuda tutulur (Battery özelliği). El feneri sağ eldedir; ışığı ve camı herkese görünür.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local FlashlightModel = require(Shared:WaitForChild("FlashlightModel"))
 
 local PlayerService = {}
 
@@ -14,17 +15,45 @@ PlayerService.onDied = nil :: ((Player) -> ())?
 -- Yeniden doğarken nerede doğacağını söyler (GameService bağlar). nil dönerse lobide doğar.
 PlayerService.respawnPoint = nil :: ((Player, Vector3?) -> CFrame?)?
 
-local function headLight(player: Player): SpotLight?
+local function syncLight(player: Player)
 	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
-	return head and head:FindFirstChild("Flashlight") :: SpotLight?
+	local model = character and character:FindFirstChild("HandFlashlight") :: Model?
+	if not model then
+		return
+	end
+	local on = player:GetAttribute("FlashlightOn") == true
+	local point = model:FindFirstChild("LightPoint")
+	local light = point and point:FindFirstChild("Flashlight") :: SpotLight?
+	if light then
+		light.Enabled = on
+	end
+	FlashlightModel.setLens(model, on)
 end
 
-local function syncLight(player: Player)
-	local light = headLight(player)
-	if light then
-		light.Enabled = player:GetAttribute("FlashlightOn") == true
+-- El fenerini karakterin sağ eline takar (R15: RightHand, R6: Right Arm).
+local function attachFlashlight(character: Model)
+	local hand = (character:WaitForChild("RightHand", 3) or character:FindFirstChild("Right Arm")) :: BasePart?
+	if not hand then
+		return
 	end
+	local offset
+	if hand.Name == "RightHand" then
+		-- Yumruğun içinden öne doğru çıksın
+		offset = CFrame.new(0, -0.12, -0.3)
+	else
+		offset = CFrame.new(0, -0.95, -0.45)
+	end
+	local model = FlashlightModel.new()
+	model:PivotTo(hand.CFrame * offset)
+	local grip = model.PrimaryPart :: BasePart
+	local weld = Instance.new("Weld")
+	weld.Name = "FlashlightWeld"
+	weld.Part0 = hand
+	weld.Part1 = grip
+	weld.C0 = offset
+	weld.Parent = grip
+	FlashlightModel.makeLight(model:FindFirstChild("LightPoint") :: BasePart)
+	model.Parent = character
 end
 
 local function setupCharacter(player: Player, character: Model)
@@ -39,21 +68,15 @@ local function setupCharacter(player: Player, character: Model)
 	humanoid.WalkSpeed = Config.WalkSpeed
 	player:SetAttribute("MaxHealth", maxHealth)
 
-	local head = character:WaitForChild("Head")
-	local light = Instance.new("SpotLight")
-	light.Name = "Flashlight"
-	light.Face = Enum.NormalId.Front
-	light.Range = 45
-	light.Angle = 50
-	light.Brightness = 2.5
-	light.Shadows = true
-	light.Color = Color3.fromRGB(255, 244, 214)
-	light.Enabled = false
-	light.Parent = head
 	player:SetAttribute("FlashlightOn", false)
+	task.spawn(function()
+		attachFlashlight(character)
+		syncLight(player)
+	end)
 
 	humanoid.Died:Once(function()
 		player:SetAttribute("FlashlightOn", false)
+		syncLight(player)
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local deathPosition = if root then root.Position else nil
 		local callback = PlayerService.onDied
