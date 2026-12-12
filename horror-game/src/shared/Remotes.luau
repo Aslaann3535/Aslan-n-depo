@@ -1,0 +1,27 @@
+-- Sunucu ile istemci arasındaki RemoteEvent'ler. Sunucu init() ile oluşturur, istemci get() ile bekler.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NAMES = {
+	"ToggleFlashlight", -- istemci -> sunucu: feneri aç/kapa
+	"Elevator", -- sunucu -> istemci: asansör iniş efekti
+	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı)
+}
+
+local Remotes = {}
+
+function Remotes.init()
+	local folder = Instance.new("Folder")
+	folder.Name = "Remotes"
+	for _, name in NAMES do
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+function Remotes.get(name: string): RemoteEvent
+	return ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes

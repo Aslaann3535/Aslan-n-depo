@@ -1,6 +1,12 @@
--- İstemci girişi. Şimdilik sadece Rojo bağlantısının çalıştığını gösterir.
+-- İstemci girişi: kontrolleri, feneri, ekran göstergelerini ve efektleri başlatır.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Client = script.Parent
+require(Client:WaitForChild("Controls")).init()
+require(Client:WaitForChild("Flashlight")).init()
+require(Client:WaitForChild("Hud")).init()
+require(Client:WaitForChild("Effects")).init()
 
 print(`[{Config.GameName}] İstemci çalışıyor. Sürüm {Config.Version}`)

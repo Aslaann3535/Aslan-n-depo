@@ -4,17 +4,41 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
+      },
+      "$properties": {
+        "CharacterWalkSpeed": 12,
+        "CameraMaxZoomDistance": 12,
+        "CameraMinZoomDistance": 0.5,
+        "EnableMouseLockOption": false
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "Health": {
+          "$path": "src/character/Health.server.luau"
+        }
       }
     },
     "Lighting": {
@@ -24,8 +48,16 @@
         "GlobalShadows": true,
         "ClockTime": 0,
         "Brightness": 0,
-        "Ambient": [0.02, 0.02, 0.03],
-        "OutdoorAmbient": [0.03, 0.03, 0.04],
+        "Ambient": [
+          0.02,
+          0.02,
+          0.03
+        ],
+        "OutdoorAmbient": [
+          0.03,
+          0.03,
+          0.04
+        ],
         "EnvironmentDiffuseScale": 0,
         "EnvironmentSpecularScale": 0.2
       },
@@ -34,8 +66,16 @@
         "$properties": {
           "Density": 0.45,
           "Haze": 2.5,
-          "Color": [0.18, 0.2, 0.2],
-          "Decay": [0.08, 0.09, 0.09]
+          "Color": [
+            0.18,
+            0.2,
+            0.2
+          ],
+          "Decay": [
+            0.08,
+            0.09,
+            0.09
+          ]
         }
       }
     }

@@ -1,0 +1,1 @@
+-- Boş bırakıldı: Roblox'un kendi "Health" script'inin yerini alır, böylece can kendiliğinden dolmaz.
