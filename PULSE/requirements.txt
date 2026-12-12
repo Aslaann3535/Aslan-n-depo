@@ -1,0 +1,7 @@
+PySide6>=6.6
+psutil>=5.9
+pyqtgraph>=0.13
+numpy>=1.26
+nvidia-ml-py>=12.535      # NVIDIA GPU (NVML); AMD/Intel icin Windows sayaclari kullanilir
+pytest>=8.0               # yalnizca testler icin
+pyinstaller>=6.3          # yalnizca EXE olusturmak icin
