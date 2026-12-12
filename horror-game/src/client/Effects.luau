@@ -13,7 +13,7 @@ local player = Players.LocalPlayer
 
 -- Zamanlama: sunucu oyuncuları 1.6 sn sonra haritaya ışınlar (GameService ELEVATOR_CLOSE_TIME).
 local CLOSE_TIME = 0.9 -- kapılar bu sürede kapanır
-local RIDE_TIME = 2.2 -- kapalı kapılarla iniş (sarsıntı)
+local RIDE_TIME = 2.8 -- kapalı kapılarla iniş (sarsıntı; harita bu sırada kurulur)
 local OPEN_TIME = 1.4 -- kapılar açılır
 
 local Effects = {}
@@ -216,7 +216,11 @@ function Effects.init()
 	Remotes.get("Notify").OnClientEvent:Connect(function(key: string, value: string?)
 		local text = Text.get(key)
 		if value ~= nil then
-			text = string.format(text, tostring(value))
+			local shown = tostring(value)
+			if string.sub(shown, 1, 1) == "@" then
+				shown = Text.get(string.sub(shown, 2)) -- değer de bir yazı anahtarı (ör. kanat adı)
+			end
+			text = string.format(text, shown)
 		end
 		showCaption(text, 4)
 	end)

@@ -1,10 +1,11 @@
 -- Oyun akışı: kurucu başlatınca asansör animasyonu, harita kurulumu, oyun ve bitiş.
 -- Aynı sunucuda birden fazla oda oynayabilir; her oyun kendi haritasını lobiden uzakta, ayrı bir yerde (slot) kurar.
+-- Ölen oyuncu birkaç saniye sonra öldüğü kanadın girişinde doğar. Oyun, biri final odasındaki çıkıştan
+-- kaçınca kazanılır; herkes oyundan çıkarsa biter.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -12,7 +13,7 @@ local Server = script.Parent
 local PartyService = require(Server:WaitForChild("PartyService"))
 local PlayerService = require(Server:WaitForChild("PlayerService"))
 local ProgressService = require(Server:WaitForChild("ProgressService"))
-local RoomGenerator = require(Server:WaitForChild("RoomGenerator"))
+local OpenMap = require(Server:WaitForChild("OpenMap"))
 
 local SLOT_SPACING = 6000 -- oyunların haritaları arasındaki mesafe
 local ELEVATOR_CLOSE_TIME = 1.6 -- asansör kapıları kapanıp ekran sallanırken bekleme
@@ -21,7 +22,7 @@ type Match = {
 	party: PartyService.Party,
 	slot: number,
 	order: number,
-	generator: RoomGenerator.RoomGenerator,
+	map: OpenMap.OpenMap,
 	players: { Player }, -- oyuna başlayan herkes
 	alive: { [Player]: boolean },
 	ended: boolean,
@@ -68,6 +69,7 @@ local function finish(match: Match, won: boolean)
 	end
 
 	task.wait(if won then 10 else 3)
+	match.map:destroy()
 	for player in match.alive do
 		player:SetAttribute("InGame", false)
 		if player.Parent then
@@ -78,7 +80,6 @@ local function finish(match: Match, won: boolean)
 		end
 	end
 	match.alive = {}
-	match.generator:destroy()
 	usedSlots[match.slot] = nil
 	local index = table.find(matches, match)
 	if index then
@@ -87,16 +88,36 @@ local function finish(match: Match, won: boolean)
 	PartyService.reopen(match.party)
 end
 
-local function playerLeft(player: Player)
+local function matchOf(player: Player): Match?
 	for _, match in matches do
 		if match.alive[player] then
-			match.alive[player] = nil
-			player:SetAttribute("InGame", false)
-			if aliveCount(match) == 0 then
-				task.spawn(finish, match, false)
-			end
+			return match
 		end
 	end
+	return nil
+end
+
+local function playerLeft(player: Player)
+	local match = matchOf(player)
+	if match then
+		match.alive[player] = nil
+		match.map:removePlayer(player)
+		if player.Parent then
+			player:SetAttribute("InGame", false)
+		end
+		if aliveCount(match) == 0 then
+			task.spawn(finish, match, false)
+		end
+	end
+end
+
+-- Ölen oyuncunun yeniden doğacağı yer: oyundaysa öldüğü kanadın girişi.
+local function respawnPoint(player: Player, deathPosition: Vector3?): CFrame?
+	local match = matchOf(player)
+	if not match or match.ended then
+		return nil
+	end
+	return match.map:respawnCFrame(deathPosition)
 end
 
 local function start(party: PartyService.Party)
@@ -114,24 +135,23 @@ local function start(party: PartyService.Party)
 	task.wait(ELEVATOR_CLOSE_TIME)
 
 	local slot = freeSlot()
-	local generator = RoomGenerator.new(CFrame.new(slot * SLOT_SPACING, 0, 0), `Game{slot}`)
+	local seed = Random.new():NextInteger(1, 2 ^ 30)
+	local map = OpenMap.new(CFrame.new(slot * SLOT_SPACING, 0, 0), `Game{slot}`, seed, table.clone(players))
 	local match: Match = {
 		party = party,
 		slot = slot,
 		order = info.order,
-		generator = generator,
+		map = map,
 		players = players,
 		alive = {},
 		ended = false,
 	}
 	table.insert(matches, match)
-	generator.onDoorOpened = function(number: number, _player: Player)
-		if number >= Config.RoomCount then
-			finish(match, true)
-		end
+	map.onWin = function()
+		finish(match, true)
 	end
 
-	local spawn = generator:start()
+	local spawn = map:start()
 	for i, player in players do
 		local character = player.Character
 		if player.Parent and character then
@@ -139,8 +159,11 @@ local function start(party: PartyService.Party)
 			player:SetAttribute("InGame", true)
 			PlayerService.resetForGame(player, difficulty.maxHealth)
 			character:PivotTo(spawn * CFrame.new((i - 2.5) * 2.5, 0, 0))
+		else
+			map:removePlayer(player)
 		end
 	end
+	map:updateAttributes()
 
 	party.state = "InGame"
 	PartyService.broadcast(party)
@@ -151,7 +174,7 @@ end
 
 function GameService.init()
 	PartyService.onStart = start
-	PlayerService.onDied = playerLeft
+	PlayerService.respawnPoint = respawnPoint
 	Players.PlayerRemoving:Connect(playerLeft)
 end
 

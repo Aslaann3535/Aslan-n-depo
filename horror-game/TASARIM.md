@@ -32,6 +32,20 @@ Haritalar **sırayla** açılır: bir haritayı bitiren, sonrakini açar. Odadak
 - **Büyüklük:** Büyük (yaklaşık 30-45 dakika). Kapıları ve anahtarları bulmak zor olmalı; çok sayıda sahte kapı ve oda.
 - **Yapım:** Harita kodla oluşturulur (oyuncunun bilgisayarına Blender gerekmez). Detaylı 3D modeller (yatak, yaratık vb.) ayrıca hazırlanıp Studio'ya eklenir.
 
+### Açık harita nasıl çalışır (ilk harita: Terk edilmiş hastane)
+- **Sıra:** Asansör odası -> A Koğuş -> B Morg -> C Laboratuvar -> D Bodrum -> E Başhekimlik -> Çıkış odası. Kanatların sırası sabit, içleri her oyunda rastgele.
+- **Kanat:** Yaklaşık 240 x 185 birim. 5 x 4 kavşaklı geniş koridor ağı (16 birim). Bazı koridorlar kapalı, çıkmaz sokaklar var. Her kanatta yaklaşık 30 oda, 40 gerçek ve 70 sahte (kilitli) kapı.
+- **Yön bulma:** Koridor duvarlarında 2 **kat planı** var. İncelenince kanadın haritası, "Buradasınız", giriş ve çıkış kapısı görünür. Anahtarın yeri görünmez.
+- **Anahtar (karışık):**
+  - **Arama:** Anahtar odalardan birindeki bir dolapta saklı (girişten uzak odalardan biri).
+  - **Bulmaca:** 3 sigorta odalara dağılmış. Sigorta kutusuna takılınca elektrik gelir, yanındaki dolap açılır, anahtar içinde.
+  - **Boss:** Anahtar boss odasındaki masada. Yaratıklar gelince boss'u yenince düşecek. Son kanat her zaman boss.
+- **Takım malı:** Anahtar ve sigortalar takımın ortak malı. Biri bulunca herkes görür.
+- **Dolaplar:** Dolap, çekmece ve sandıklar aranabilir (basılı tut). İçinden pil (+35) çıkabilir, çoğu boş.
+- **Ölüm:** Canı biten oyuncu birkaç saniye sonra öldüğü kanadın girişinde doğar. Envanter gelince ceza olarak bir eşyasını kaybedecek.
+- **Bitiş:** Son kanadın kapısından sonra çıkış odasındaki ÇIKIŞ kapısından kaçılır.
+- **Performans:** Başta sadece asansör odası ve ilk 2 kanat kurulur. Bir kanat kapısı açılınca iki ilerideki kanat kurulur.
+
 ## 4. Yaratıklar
 - **Tarz:** Ürkütücü ama kansız (tüm yaşlara uygun)
 - **Tema:** Deney geçirmiş, bozulmuş hastalar
@@ -55,7 +69,7 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 ## 5. Oyuncu ve mekanikler
 - **Co-op:** 2-4 kişi
 - **Can:** 3 vuruş (Kabus'ta 1)
-- **Co-op'ta ölüm:** Canı biten oyuncu yere düşer, arkadaşı birkaç saniye içinde gelip kaldırırsa devam eder. *(Varsayım: kaldırılmazsa izleyici olur.)*
+- **Ölüm:** Canı biten oyuncu birkaç saniye sonra öldüğü kanadın girişinde doğar, ceza olarak bir eşyasını kaybeder (envanter gelince).
 - **Mekanikler:** Fener + pil, saklanma (dolap, yatak altı), anahtar/eşya toplama, koşma + stamina
 - **Bulmacalar:** Sigorta/elektrik, iki kişilik (biri kolu tutar, öteki geçer), doğru hasta dosyasını bulma
 - **Envanter:** 6 slot
@@ -96,9 +110,9 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 - Şimdilik lobi ve oyunlar aynı sunucuda çalışır (Studio'da test edilebilsin diye). Her oyun kendi haritasını lobiden uzakta kurar. Oyun yayınlanınca lobi ve oyun ayrı yerlere (place) taşınabilir.
 
 ## Yol haritası
-1. **Lobi, OYNA menüsü, oda sistemi, asansör animasyonu, yuvarlak E göstergesi** (sıradaki iş)
-2. Açık harita üretici: kanatlar, koridorlar, odalar, sahte kapılar, anahtarlar (ilk harita: Terk edilmiş hastane)
-3. Yaratıklar ve küçük tehlikeler
+1. ~~Lobi, OYNA menüsü, oda sistemi, asansör animasyonu, yuvarlak E göstergesi~~ (bitti)
+2. ~~Açık harita üretici: kanatlar, koridorlar, odalar, sahte kapılar, anahtarlar, kat planları (ilk harita: Terk edilmiş hastane)~~ (bitti)
+3. **Yaratıklar ve küçük tehlikeler** (sıradaki iş)
 4. Eşyalar, envanter, saklanma, bulmacalar
 5. Sesler (yapay zekâyla üretilecek)
 6. Diğer 3 harita

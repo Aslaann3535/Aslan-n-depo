@@ -9,8 +9,10 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local PlayerService = {}
 
--- Oyuncu ölünce çağrılır (GameService bağlar).
+-- Oyuncu ölünce çağrılır.
 PlayerService.onDied = nil :: ((Player) -> ())?
+-- Yeniden doğarken nerede doğacağını söyler (GameService bağlar). nil dönerse lobide doğar.
+PlayerService.respawnPoint = nil :: ((Player, Vector3?) -> CFrame?)?
 
 local function headLight(player: Player): SpotLight?
 	local character = player.Character
@@ -27,10 +29,15 @@ end
 
 local function setupCharacter(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	humanoid.MaxHealth = Config.MaxHealth
-	humanoid.Health = Config.MaxHealth
+	-- Oyundayken zorluğun canı geçerli (Kabus'ta 1), lobide normal can
+	local maxHealth = Config.MaxHealth
+	if player:GetAttribute("InGame") then
+		maxHealth = player:GetAttribute("MaxHealth") or Config.MaxHealth
+	end
+	humanoid.MaxHealth = maxHealth
+	humanoid.Health = maxHealth
 	humanoid.WalkSpeed = Config.WalkSpeed
-	player:SetAttribute("MaxHealth", Config.MaxHealth)
+	player:SetAttribute("MaxHealth", maxHealth)
 
 	local head = character:WaitForChild("Head")
 	local light = Instance.new("SpotLight")
@@ -47,13 +54,23 @@ local function setupCharacter(player: Player, character: Model)
 
 	humanoid.Died:Once(function()
 		player:SetAttribute("FlashlightOn", false)
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local deathPosition = if root then root.Position else nil
 		local callback = PlayerService.onDied
 		if callback then
 			task.spawn(callback, player)
 		end
 		task.delay(Config.RespawnTime, function()
-			if player.Parent and player.Character == character then
-				player:LoadCharacter()
+			if not player.Parent or player.Character ~= character then
+				return
+			end
+			local getPoint = PlayerService.respawnPoint
+			local point = if getPoint then getPoint(player, deathPosition) else nil
+			player:LoadCharacter()
+			local newCharacter = player.Character
+			if point and newCharacter then
+				newCharacter:PivotTo(point)
+				Remotes.get("Notify"):FireClient(player, "Respawned")
 			end
 		end)
 	end)

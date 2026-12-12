@@ -7,7 +7,8 @@ local NAMES = {
 	"PartyState", -- sunucu -> istemci: odanın son hali (ya da nil)
 	"PartyInvite", -- sunucu -> istemci: davet (partyId, davet edenin adı)
 	"Elevator", -- sunucu -> istemci: asansör kapanma animasyonu
-	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı, isteğe bağlı %s değeri)
+	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı, isteğe bağlı %s değeri; "@Anahtar" ise o da çevrilir)
+	"ShowPlan", -- sunucu -> istemci: kanadın kat planı (WingBuilder.planData)
 }
 
 local Remotes = {}

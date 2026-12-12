@@ -10,5 +10,6 @@ require(Client:WaitForChild("Hud")).init()
 require(Client:WaitForChild("Effects")).init()
 require(Client:WaitForChild("Prompts")).init()
 require(Client:WaitForChild("Menu")).init()
+require(Client:WaitForChild("PlanView")).init()
 
 print(`[{Config.GameName}] İstemci çalışıyor. Sürüm {Config.Version}`)

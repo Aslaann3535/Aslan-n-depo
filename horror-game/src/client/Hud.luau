@@ -113,6 +113,59 @@ function Hud.init()
 		batteryFill.Size = UDim2.fromScale((player:GetAttribute("Battery") or 0) / Config.BatteryMax, 1)
 	end)
 
+	-- Üst orta: görev (hangi kanattayız, anahtar, sigortalar)
+	local objective = Instance.new("Frame")
+	objective.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
+	objective.BackgroundTransparency = 0.45
+	objective.AnchorPoint = Vector2.new(0.5, 0)
+	objective.Position = UDim2.new(0.5, 0, 0, 14)
+	objective.Size = UDim2.fromOffset(380, 52)
+	objective.Visible = false
+	objective.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = objective
+	local wingLine = label(objective, "", UDim2.new(1, -20, 0, 22), UDim2.fromOffset(10, 4))
+	wingLine.TextXAlignment = Enum.TextXAlignment.Center
+	wingLine.TextColor3 = Color3.fromRGB(201, 185, 143)
+	local taskLine = label(objective, "", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 28))
+	taskLine.TextXAlignment = Enum.TextXAlignment.Center
+
+	local function updateObjective()
+		local wing = player:GetAttribute("MapWing")
+		if not player:GetAttribute("InGame") or typeof(wing) ~= "number" then
+			objective.Visible = false
+			return
+		end
+		objective.Visible = true
+		local count = player:GetAttribute("MapWingCount") or 5
+		local nameKey = player:GetAttribute("MapWingName")
+		local name = if typeof(nameKey) == "string" then Text.get(nameKey) else ""
+		if wing > count then
+			wingLine.Text = name
+			taskLine.Text = Text.get("ObjEscape")
+			return
+		end
+		wingLine.Text = `{Text.get("WingLabel")} {wing}/{count} · {name}`
+		local needed = player:GetAttribute("MapFusesNeeded") or 0
+		if player:GetAttribute("MapKey") then
+			taskLine.Text = Text.get("ObjKeyFound")
+		elseif needed > 0 then
+			local text = string.format(Text.get("ObjFuses"), `{player:GetAttribute("MapFusesInserted") or 0}/{needed}`)
+			local held = player:GetAttribute("MapFusesHeld") or 0
+			if held > 0 then
+				text ..= " · " .. string.format(Text.get("ObjFusesHeld"), tostring(held))
+			end
+			taskLine.Text = text
+		else
+			taskLine.Text = Text.get("ObjFindKey")
+		end
+	end
+	for _, name in { "InGame", "MapWing", "MapWingName", "MapKey", "MapFusesNeeded", "MapFusesInserted", "MapFusesHeld" } do
+		player:GetAttributeChangedSignal(name):Connect(updateObjective)
+	end
+	updateObjective()
+
 	-- Takım listesi yarım saniyede bir güncellenir.
 	task.spawn(function()
 		while true do

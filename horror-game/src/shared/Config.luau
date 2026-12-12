@@ -1,7 +1,7 @@
 -- Ward 13 ortak ayarları: hem sunucu hem istemci okur.
 local Config = {
 	GameName = "Ward 13",
-	Version = "0.2.0",
+	Version = "0.3.0",
 
 	-- Oyuncular
 	MaxPlayers = 4,
@@ -9,10 +9,7 @@ local Config = {
 	RespawnTime = 5,
 	InventorySlots = 6,
 
-	-- Odalar
-	RoomCount = 50,
-	BossEvery = 10,
-	RoomsBehind = 2, -- açılan kapının kaç oda gerisi silinmeden kalır
+	-- Lobi binası (harita ölçüleri MapLayout'ta)
 	WallHeight = 12,
 	DoorWidth = 6,
 	DoorHeight = 9,
@@ -34,6 +31,10 @@ local Config = {
 		ElevatorClang = "",
 		ElevatorRumble = "",
 		DoorOpen = "",
+		DoorLocked = "",
+		GateOpen = "",
+		Search = "",
+		Fuse = "",
 		PromptPress = "",
 	},
 }
