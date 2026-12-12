@@ -1,5 +1,5 @@
 -- Yaratık modelleri.
--- Gezgin: uzun, sıska, gözleri sargılı bir hasta. Görmez, duyar.
+-- Gezgin: iskelet gibi sıska, kolları yere kadar uzun, gözleri sargılı, çenesi sarkık bir yaratık. Görmez, duyar.
 --   ServerStorage.Assets.Hunter varsa (Blender'dan gelen model, horror-game/blender/hunter.py) o kullanılır,
 --   yoksa bloklardan yapılmış yedek model.
 -- Boss: iri, maskeli, kırmızı gözlü bir doktor. Boynunda kanadın anahtarı asılı.
@@ -118,19 +118,19 @@ end
 local GROUPS = { Pelvis = true, Torso = true, Head = true, LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true }
 local JOINTS = { "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip" }
 local LOOK: { [string]: { Color3 | Enum.Material } } = {
-	Skin = { rgb(150, 160, 136), M.SmoothPlastic },
-	Gown = { rgb(118, 132, 136), M.Fabric },
-	Bandage = { rgb(186, 176, 150), M.Fabric },
-	Blood = { rgb(88, 10, 8), M.SmoothPlastic },
-	Mouth = { rgb(22, 4, 4), M.SmoothPlastic },
-	Teeth = { rgb(196, 180, 136), M.SmoothPlastic },
-	Nails = { rgb(45, 38, 30), M.SmoothPlastic },
+	Skin = { rgb(92, 80, 68), M.SmoothPlastic }, -- kurumuş, koyu gri-kahve deri
+	Gown = { rgb(72, 68, 60), M.Fabric }, -- belde kalan paçavra
+	Bandage = { rgb(160, 145, 115), M.Fabric },
+	Blood = { rgb(70, 8, 6), M.SmoothPlastic },
+	Mouth = { rgb(10, 3, 3), M.SmoothPlastic },
+	Teeth = { rgb(185, 165, 120), M.SmoothPlastic },
+	Nails = { rgb(30, 26, 22), M.SmoothPlastic },
 	Band = { rgb(225, 225, 218), M.SmoothPlastic },
 	Dirt = { rgb(62, 46, 32), M.SmoothPlastic },
 }
 
 type Piece = { source: BasePart, group: string, kind: string, cframe: CFrame, size: Vector3 }
-export type Asset = { pieces: { Piece }, joints: { [string]: Vector3 } }
+export type Asset = { pieces: { Piece }, joints: { [string]: Vector3 }, headCenter: Vector3? }
 
 -- Ham modeli okur; eksik bir şey varsa nedenini söyler ve nil döner (yedek model kullanılır).
 function CreatureModels.readAsset(asset: Instance, hip: number): (Asset?, string?)
@@ -139,7 +139,7 @@ function CreatureModels.readAsset(asset: Instance, hip: number): (Asset?, string
 	for _, d in asset:GetDescendants() do
 		if d:IsA("BasePart") then
 			local name = d.Name
-			if name == "Origin" or name == "RootPoint" or name == "Front" or string.sub(name, 1, 2) == "J_" then
+			if name == "Origin" or name == "RootPoint" or name == "Front" or name == "HeadCenter" or string.sub(name, 1, 2) == "J_" then
 				markers[name] = d.Position
 			else
 				local group = string.match(name, "^(%a+)_%a+")
@@ -194,7 +194,8 @@ function CreatureModels.readAsset(asset: Instance, hip: number): (Asset?, string
 			size = mesh.Size * scale,
 		})
 	end
-	return { pieces = pieces, joints = joints }, nil
+	local headCenter = if markers.HeadCenter then frame:PointToObjectSpace(markers.HeadCenter) * scale else nil
+	return { pieces = pieces, joints = joints, headCenter = headCenter }, nil
 end
 
 local hunterAsset: Asset? = nil
@@ -227,7 +228,7 @@ local function hunterFromAsset(data: Asset, hip: number): Rig
 		return p
 	end
 	local torso = proxy("Torso", Vector3.new(0, (j.Waist.Y + j.Neck.Y) / 2, 0))
-	local head = proxy("Head", j.Neck + Vector3.new(0, 0.85, -0.05))
+	local head = proxy("Head", data.headCenter or j.Neck + Vector3.new(0, 0.85, -0.05))
 	local bones: { [string]: BasePart } = {
 		Pelvis = root,
 		Torso = torso,

@@ -130,7 +130,7 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 2. ~~Açık harita üretici: kanatlar, koridorlar, odalar, sahte kapılar, anahtarlar, kat planları (ilk harita: Terk edilmiş hastane)~~ (bitti)
 3. ~~Yaratıklar: sesle avlanan gezgin, saklanma, boss odası ve şalterler, cam kırıkları~~ (bitti; diğer yaratık ve tehlikeler sonra eklenecek)
 4. **Görseller:** Blender'da modüler parçalar (duvar, kapı, zemin, eşyalar, yaratıklar) (sıradaki iş)
-   - Gezgin modeli hazır: `blender/hunter.py` → `assets/Hunter.fbx` (önizleme: `docs/hunter-*.png`). Studio'da ServerStorage/Assets/Hunter olarak durursa oyun onu kullanır, yoksa blok model.
+   - Gezgin modeli hazır (iskelet gibi sıska, yere kadar kollar, sarkık çene, sargılı gözler): `blender/hunter.py` → `assets/Hunter.fbx` (önizleme: `docs/hunter-*.png`). Studio'da ServerStorage/Assets/Hunter olarak durursa oyun onu kullanır, yoksa blok model.
 5. Eşyalar, envanter, bulmacalar
 6. Sesler (yapay zekâyla üretilecek)
 7. Diğer 3 harita

@@ -9,7 +9,7 @@
 # Oyun kodu modeli parçalara göre kullanır:
 #   Parça adları "<Grup>_<Malzeme>": grup Pelvis/Torso/Head/LeftArm/RightArm/LeftLeg/RightLeg,
 #   malzeme Skin/Gown/Bandage/Blood/Mouth/Teeth/Nails/Band/Dirt (renkleri oyun kodu verir).
-#   İşaretler: Origin (yer), RootPoint (kalça yüksekliği), Front (ön), J_<eklem> (eklem yerleri).
+#   İşaretler: Origin (yer), RootPoint (kalça yüksekliği), Front (ön), HeadCenter (kafanın ortası), J_<eklem> (eklem yerleri).
 #   Oyun kodu işaretlerden boyutu ve yönü kendisi bulur; Studio'ya hangi ölçekte gelirse gelsin düzeltir.
 import bpy
 import bmesh
@@ -24,7 +24,7 @@ random.seed(13)
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.expanduser("~")
 OUT = os.environ.get("WARD13_OUT", os.path.join(HERE, "out"))
 RENDER = os.environ.get("WARD13_RENDER", "1") == "1"
-SHOTS = [s for s in os.environ.get("WARD13_SHOTS", "front,34,side,face").split(",") if s]
+SHOTS = [s for s in os.environ.get("WARD13_SHOTS", "front,34,side,low,face").split(",") if s]
 os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -32,13 +32,13 @@ scene = bpy.context.scene
 
 # Renkler sadece önizleme için (oyunda kod verir)
 COLORS = {
-    "Skin": (0.27, 0.3, 0.24),
-    "Gown": (0.2, 0.23, 0.24),
-    "Bandage": (0.58, 0.55, 0.45),
-    "Blood": (0.11, 0.012, 0.008),
-    "Mouth": (0.03, 0.005, 0.006),
-    "Teeth": (0.5, 0.44, 0.3),
-    "Nails": (0.08, 0.07, 0.05),
+    "Skin": (0.085, 0.07, 0.056),
+    "Gown": (0.1, 0.095, 0.08),
+    "Bandage": (0.36, 0.31, 0.22),
+    "Blood": (0.07, 0.008, 0.005),
+    "Mouth": (0.008, 0.003, 0.003),
+    "Teeth": (0.4, 0.34, 0.22),
+    "Nails": (0.03, 0.025, 0.02),
     "Band": (0.75, 0.75, 0.72),
     "Dirt": (0.1, 0.075, 0.05),
 }
@@ -302,325 +302,327 @@ def bump(x, w):
 
 
 ###########################################################################
-# Bacaklar: sıska uyluk, kemikli diz, ince baldır, çıplak uzun ayaklar
+# Beden: tek parça kurumuş deri (Skin değiştiricisi ile iskeletten), sonra eklem gruplarına bölünür.
+# Referans: aşırı sıska, kaburgaları sayılan, beli incecik, kolları yere kadar uzun, parmakları pençe gibi.
 ###########################################################################
-for side, group in ((1, "LeftLeg"), (-1, "RightLeg")):
-    x = 0.42 * side
-    pts = [
-        (x, 0.0, 3.42),  # 0 kalça
-        (x * 1.02, -0.03, 3.0),
-        (x * 1.03, -0.07, 2.5),
-        (x * 1.04, -0.12, 2.06),
-        (x * 1.05, -0.16, 1.86),  # 4 diz
-        (x * 1.05, -0.11, 1.66),
-        (x * 1.06, 0.02, 1.4),  # baldır kası
-        (x * 1.065, 0.03, 0.9),
-        (x * 1.07, 0.06, 0.32),  # 8 bilek
-        (x * 1.07, 0.14, 0.1),  # topuk
-        (x * 1.07, -0.18, 0.08),
-        (x * 1.07, -0.42, 0.065),  # 11 parmak kökü
-    ]
-    radii = [0.25, 0.2, 0.15, 0.11, (0.13, 0.12), 0.105, (0.11, 0.125), 0.08, 0.065, (0.085, 0.075), (0.115, 0.05), (0.12, 0.04)]
-    edges = chain(range(9)) + [(8, 9), (8, 10), (10, 11)]
+import numpy as np
+
+NODES = []  # (nokta, (rx, ry))
+SEGS = []  # (a, b, grup)
+
+
+def node(p, r):
+    NODES.append((Vector(p), r if isinstance(r, tuple) else (r, r)))
+    return len(NODES) - 1
+
+
+def limb(start, pts, group):
+    prev, ids = start, []
+    for p, r in pts:
+        i = node(p, r)
+        SEGS.append((prev, i, group))
+        prev = i
+        ids.append(i)
+    return ids
+
+
+claws = []  # (grup, uç, yön, uzunluk, kalınlık)
+
+pelvis = node((0, 0.03, 3.4), (0.26, 0.18))  # kök
+spine = limb(pelvis, [
+    ((0, 0.07, 3.85), (0.14, 0.11)),  # incecik bel
+    ((0, 0.05, 4.4), (0.29, 0.21)),  # alt kaburgalar
+    ((0, 0.01, 4.95), (0.35, 0.24)),  # göğüs
+    ((0, 0.03, 5.5), (0.37, 0.22)),
+    ((0, 0.08, 5.95), (0.12, 0.11)),  # boyun dibi
+], "Torso")
+limb(spine[4], [((0, 0.03, 6.25), 0.085), ((0, -0.13, 6.52), 0.08), ((0, -0.28, 6.72), 0.085)], "Head")  # öne uzanan boyun
+
+for side, arm_g, leg_g in ((1, "LeftArm", "LeftLeg"), (-1, "RightArm", "RightLeg")):
+    sh = limb(spine[3], [((0.85 * side, 0.06, 5.86), 0.095)], "Torso")[0]
+    arm = limb(sh, [
+        ((0.99 * side, 0.08, 5.45), 0.078),  # omuz kası
+        ((1.02 * side, 0.1, 4.8), 0.062),
+        ((1.04 * side, 0.15, 4.2), (0.085, 0.092)),  # kemikli dirsek
+        ((1.06 * side, 0.08, 3.75), 0.07),
+        ((1.08 * side, -0.02, 3.1), 0.056),
+        ((1.1 * side, -0.12, 2.5), (0.05, 0.04)),  # bilek
+        ((1.1 * side, -0.17, 2.27), (0.082, 0.036)),
+        ((1.1 * side, -0.2, 2.04), (0.078, 0.032)),  # avuç ucu
+    ], arm_g)
+    # Dört uzun, boğumlu, kıvrık parmak + başparmak
+    for f, ln in enumerate((0.78, 0.9, 0.86, 0.72)):
+        off = (f - 1.5) * 0.052
+        x0, y0 = 1.1 * side, -0.2 + off
+        curl = lambda t: Vector((-0.04 * side * t, -0.22 * t * t, 0))
+        seg = []
+        for t, r in ((0.0, 0.03), (0.33, 0.034), (0.6, 0.025), (0.78, 0.027), (1.0, 0.014)):
+            seg.append((Vector((x0 + off * side * 0.3 * t, y0, 2.0 - 0.82 * ln * t)) + curl(t), r))
+        ids = limb(arm[-1], seg, arm_g)
+        tip, prev = NODES[ids[-1]][0], NODES[ids[-2]][0]
+        claws.append((arm_g, tip, (tip - prev).normalized(), 0.11, 0.017))
+    th = [(Vector((1.05 * side, -0.25, 2.2)), 0.033), (Vector((1.03 * side, -0.35, 1.99)), 0.027), (Vector((1.02 * side, -0.42, 1.82)), 0.014)]
+    ids = limb(arm[-2], th, arm_g)
+    claws.append((arm_g, th[-1][0], (th[-1][0] - th[-2][0]).normalized(), 0.08, 0.015))
+
+    leg = limb(pelvis, [
+        ((0.42 * side, 0.0, 3.3), 0.15),
+        ((0.43 * side, -0.03, 2.9), 0.12),
+        ((0.44 * side, -0.07, 2.4), 0.088),
+        ((0.45 * side, -0.13, 2.0), 0.072),
+        ((0.45 * side, -0.17, 1.84), (0.098, 0.092)),  # iri diz
+        ((0.45 * side, -0.11, 1.64), 0.068),
+        ((0.455 * side, 0.0, 1.38), (0.072, 0.082)),  # baldır
+        ((0.46 * side, 0.03, 0.85), 0.052),
+        ((0.46 * side, 0.06, 0.3), 0.046),  # bilek
+    ], leg_g)
+    limb(leg[-1], [((0.46 * side, 0.13, 0.09), (0.062, 0.058))], leg_g)  # topuk
+    foot = limb(leg[-1], [((0.46 * side, -0.2, 0.07), (0.09, 0.038)), ((0.46 * side, -0.44, 0.06), (0.095, 0.032))], leg_g)
     for t in range(5):
-        tx = x * 1.07 + (t - 2) * 0.05 * side
-        ln = 0.2 - abs(t - 1.2) * 0.03
-        i0 = len(pts)
-        pts += [(tx, -0.5, 0.06), (tx * 1.0 + (t - 2) * 0.01 * side, -0.44 - ln, 0.04)]
-        radii += [0.026, 0.019]
-        edges += [(11, i0), (i0, i0 + 1)]
-        sphere(f"{group}_Nails", (tx + (t - 2) * 0.01 * side, -0.43 - ln, 0.062), (0.018, 0.022, 0.006), segs=(8, 6))
-    add_mesh(f"{group}_Skin", skin_mesh(pts, edges, radii))
-    # bilekte kir
-    cloth(f"{group}_Dirt", [(0.42, 0.074, 0.074), (0.33, 0.078, 0.078), (0.22, 0.09, 0.09)], center=(x * 1.07, 0.06), segs=14, jag=0.06, thickness=0.008)
-
-###########################################################################
-# Kalça ve önlüğün eteği (kök parçaya bağlı, bacaklarla sallanmaz)
-###########################################################################
-add_mesh("Pelvis_Skin", skin_mesh([(0.42, 0, 3.4), (0, 0, 3.55), (-0.42, 0, 3.4)], [(0, 1), (1, 2)], [0.26, (0.35, 0.25), 0.26]))
-cloth("Pelvis_Gown", lerp_profile([(4.08, 0.42, 0.33), (3.4, 0.55, 0.42), (2.5, 0.64, 0.48)], 6), segs=56, jag=0.42, folds=0.07,
-      holes=[(math.radians(115), 2.95, 0.28, 0.16), (math.radians(300), 3.15, 0.18, 0.18), (math.radians(230), 2.75, 0.15, 0.12)])
-
-###########################################################################
-# Gövde: deri kemiğe yapışmış; kaburgalar, köprücük, omurga deriye işlenmiş
-###########################################################################
-torso_pts = [
-    (0, 0.0, 3.5),
-    (0, 0.03, 4.2),  # karın (içe çökük)
-    (0, 0.0, 4.95),  # göğüs
-    (0, 0.02, 5.6),
-    (0, 0.05, 6.05),  # boyun dibi
-    (0.92, 0.02, 5.84),  # omuzlar (düşük, sarkık)
-    (-0.92, 0.02, 5.84),
-]
-torso_r = [(0.31, 0.23), (0.26, 0.18), (0.42, 0.28), (0.45, 0.27), (0.16, 0.14), 0.14, 0.14]
-torso = skin_mesh(torso_pts, chain(range(5)) + [(3, 5), (3, 6)], torso_r, levels=4)
+        tx = 0.46 * side + (t - 2) * 0.042 * side
+        ln = 0.2 - abs(t - 1.2) * 0.035
+        toe = [(Vector((tx, -0.52, 0.05)), 0.021), (Vector((tx + (t - 2) * 0.012 * side, -0.48 - ln, 0.035)), 0.015)]
+        limb(foot[-1], toe, leg_g)
+        claws.append((leg_g, toe[1][0], Vector((0, -1, -0.3)).normalized(), 0.04, 0.013))
 
 
-def torso_relief(p):
+def g3(p, c, r):
+    return math.exp(-((p - Vector(c)).length_squared / (r * r)))
+
+
+def body_relief(p):
+    """Deriye işlenmiş kemikler ve kurumuş, lif lif kaslar."""
     x, y, z = p
-    ang = math.degrees(math.atan2(x, -y))  # 0 = ön, ±180 = arka
-    a = abs(ang)
     d = 0.0
-    # kaburgalar: önden yanlara, yanlarda daha yüksek; alttakiler ortada buluşmaz (kaburga yayı)
-    if a < 115 and 4.1 < z < 5.85:
-        fade = 1 - smoothstep(85, 115, a)
-        for i in range(7):
-            gap = max(0, 5 - i) * 9  # alt kaburgalar ortada açık
-            if a < gap:
-                continue
-            zi = 4.42 + i * 0.19 + 0.16 * (a / 90) ** 1.5
-            d += 0.034 * bump(z - zi, 0.045) * fade * smoothstep(gap, gap + 12, a)
-        d -= 0.012 * fade  # kaburga araları çökük
-    # göğüs kemiği
-    if a < 20 and 4.95 < z < 5.8:
-        d += 0.02 * bump(a, 7)
-    # çökük karın
-    if a < 90:
-        d -= 0.055 * smoothstep(3.75, 4.0, z) * (1 - smoothstep(4.25, 4.5, z)) * (1 - smoothstep(50, 90, a))
-    # köprücük kemikleri
-    if y < 0 and 5.7 < z < 6.05:
-        ax = abs(x)
-        if 0.05 < ax < 0.85:
-            zc = 5.83 + 0.09 * ax
-            d += 0.045 * bump(z - zc, 0.035)
-    # omurga ve kürek kemikleri
-    if a > 150 and 3.7 < z < 5.95:
-        d += 0.03 * max(0, math.cos((z - 3.7) / 0.21 * 2 * math.pi)) * bump(x, 0.04)
-    if y > 0:
+    if abs(x) < 0.6 and 3.55 < z < 6.0:
+        a = abs(math.degrees(math.atan2(x, -y)))  # 0 = ön
+        if a < 120 and 4.15 < z < 5.8:
+            fade = 1 - smoothstep(90, 120, a)
+            for i in range(8):
+                gap = max(0, 5 - i) * 8  # alt kaburgalar ortada buluşmaz
+                if a < gap:
+                    continue
+                zi = 4.28 + i * 0.185 + 0.15 * (a / 90) ** 1.5
+                d += 0.04 * bump(z - zi, 0.045) * fade * smoothstep(gap, gap + 12, a)
+            d -= 0.015 * fade
+        if a < 18 and 4.9 < z < 5.8:
+            d += 0.02 * bump(a, 6)  # göğüs kemiği
+        if a < 95:
+            d -= 0.04 * smoothstep(3.7, 3.95, z) * (1 - smoothstep(4.15, 4.4, z))  # çökük karın
+        if y < 0 and 5.68 < z < 6.0 and 0.05 < abs(x) < 0.8:
+            d += 0.045 * bump(z - (5.8 + 0.09 * abs(x)), 0.03)  # köprücük
+        if a > 150:
+            d += 0.018 * max(0.0, math.cos((z - 3.6) / 0.2 * 2 * math.pi)) * bump(x, 0.04)  # omurga
+        if y > 0:
+            for s in (1, -1):
+                r = ((x - 0.28 * s) / 0.19) ** 2 + ((z - 5.35) / 0.27) ** 2
+                if r < 1:
+                    d += 0.04 * (1 - r) ** 0.5  # kürek kemikleri
         for s in (1, -1):
-            dx, dz = (x - 0.3 * s) / 0.2, (z - 5.35) / 0.28
-            r = dx * dx + dz * dz
-            if r < 1:
-                d += 0.04 * (1 - r) ** 0.5
+            d += 0.05 * g3(p, (0.22 * s, -0.08, 3.62), 0.07)  # kalça kemiği çıkıntısı
+    # kurumuş deri: boylamasına lifler ve buruşukluk
+    d += 0.012 * noise.noise(Vector((x * 28, y * 28, z * 2.5)))
+    d += 0.006 * noise.noise(p * 14)
     return d
 
 
-gown_src = torso.copy()  # önlük düz gövdeden çıkar (kaburgalar görünmesin)
-sculpt(torso, torso_relief)
-add_mesh("Torso_Skin", decimate(torso, 5500))
+verts = [n[0] for n in NODES]
+body = skin_mesh(verts, [(a, b) for a, b, _ in SEGS], [n[1] for n in NODES], levels=3)
+sculpt(body, body_relief)
+body = decimate(body, 24000)
 
-# Önlüğün üstü: omuzlara oturur, aşağı doğru bol sarkar, önü yırtık (kaburgalar görünür)
-gown = shell(
-    gown_src, 0.045, 0.025,
-    planes=[((0.8, 0, 0), (1, 0, 0)), ((-0.8, 0, 0), (-1, 0, 0)), ((0, 0, 3.9), (0, 0, -1))],
-    tear=lambda c: (
-        (c.x * c.x + (c.y - 0.03) ** 2 < 0.06 and c.z > 5.75)  # yaka
-        or (c.y < 0 and (((c.x + 0.06) / 0.25) ** 2 + ((c.z - 4.95) / 0.5) ** 2) < 1 + 0.9 * noise.noise(c * 4.5))  # önde büyük yırtık
-        or (c.y < 0 and abs(c.x - 0.22 + 0.04 * math.sin(c.z * 9)) < 0.025 and 4.0 < c.z < 4.75)  # dikey yırtık
-        or noise.noise(c * 2.6 + Vector((7, 1, 3))) > 0.48  # küçük delikler
-        or (c.z < 4.2 and noise.noise(c * 5) > -0.05)  # alt kenar tırtıklı
-        or (c.y > 0.1 and abs(c.x) < 0.1 + 0.05 * noise.noise(c * 6))  # arkası açık (önlük bağcıkları)
-    ),
-    push=lambda p: min(0.15, max(0.0, 4.95 - p.z) * 0.16) + 0.018 * math.sin(math.atan2(p.x, p.y) * 7 + p.z * 2) * smoothstep(5.2, 4.4, p.z),
-)
-bpy.data.meshes.remove(gown_src)
-add_mesh("Torso_Gown", decimate(gown, 3500))
-
-###########################################################################
-# Baş: uzun kafatası, dar çene, çökük şakak ve yanaklar, sargılı gözler, kulaklara kadar yırtık ağız
-###########################################################################
-HEAD_C = Vector((0, -0.08, 6.88))
-
-
-def head_mesh():
-    """Elipsoitten kafatası: aşağı doğru daralan uzun çene, öne çıkık yüz, büyük ense."""
+# Grupları ayır: her yüz, en yakın kemik parçasının grubuna (yarıçapa göre ölçülü uzaklık)
+cen = np.zeros(len(body.polygons) * 3)
+body.polygons.foreach_get("center", cen)
+cen = cen.reshape(-1, 3)
+GROUP_NAMES = sorted({g for _, _, g in SEGS})
+score = np.full((len(GROUP_NAMES), len(cen)), np.inf)
+for a, b, g in SEGS:
+    A, Bp = np.array(NODES[a][0]), np.array(NODES[b][0])
+    ra, rb = max(NODES[a][1]), max(NODES[b][1])
+    ab = Bp - A
+    t = np.clip(((cen - A) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+    dist = np.linalg.norm(cen - (A + t[:, None] * ab), axis=1) / (ra + (rb - ra) * t)
+    k = GROUP_NAMES.index(g)
+    score[k] = np.minimum(score[k], dist)
+owner = [GROUP_NAMES[i] for i in score.argmin(axis=0)]
+for i, (x, y, z) in enumerate(cen):
+    if owner[i] == "Torso" and z < 3.5:
+        owner[i] = "Pelvis"  # bel ekleminin altı kökte kalır
+    elif owner[i].endswith("Leg") and abs(x) < 0.25 and z > 3.15:
+        owner[i] = "Pelvis"
+for g in GROUP_NAMES + ["Pelvis"]:
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=54, radius=1.0)
+    bm.from_mesh(body)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if owner[f.index] != g], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    if bm.faces:
+        add_bm(f"{g}_Skin", bm)
+    else:
+        bm.free()
+bpy.data.meshes.remove(body)
+
+for group, tip, dirn, ln, r in claws:
+    cone(f"{group}_Nails", tip - dirn * 0.02, tip + dirn * ln, r, 0.002, segs=6)
+
+# Önlükten kalan tek parça: belde yırtık bir paçavra
+cloth("Pelvis_Gown", lerp_profile([(3.72, 0.29, 0.22), (3.35, 0.4, 0.3), (2.75, 0.44, 0.36)], 5), segs=64, jag=0.3, folds=0.12,
+      holes=[(0.0, 3.0, 0.75, 0.55), (math.pi, 3.0, 0.75, 0.55), (math.radians(265), 2.85, 0.12, 0.3), (math.radians(105), 2.95, 0.15, 0.25)], thickness=0.02)
+# Sağ bilekte hasta bilekliği
+cloth("RightArm_Band", [(2.62, 0.062, 0.052), (2.5, 0.06, 0.05)], center=(-1.095, -0.105), segs=16, jag=0.0, thickness=0.012)
+
+###########################################################################
+# Baş: kel, arkaya uzayan kafatası; aşağı sarkmış alt çene, uzun açık ağız, iğne gibi dişler; gözler sargılı
+###########################################################################
+HC = Vector((0, -0.48, 6.95))
+SKULL_ROT = Euler((0.5, 0, 0)).to_matrix()
+
+
+def skull():
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=60, v_segments=44, radius=1.0)
     for v in bm.verts:
         x, y, u = v.co
-        front = 1 - smoothstep(-0.4, 0.3, y)  # 1 = yüz tarafı
-        sx = 0.29 * (1 - 0.45 * smoothstep(0.15, -1.0, u))  # çene doğru daralır
-        sy = 0.36 * (1 + 0.1 * (1 - front) * bump(u - 0.15, 0.6) + 0.1 * front * smoothstep(0.0, -0.8, u))
-        sz = 0.53
-        p = Vector((x * sx, y * sy, u * sz))
-        if u < -0.6:  # sivri çene öne-aşağı
-            p.y -= 0.05 * front * smoothstep(-0.6, -1.0, u)
-        v.co = p + HEAD_C
-    me = bpy.data.meshes.new("head")
+        front = 1 - smoothstep(-0.5, 0.2, y)
+        sx = 0.25 * (1 - 0.28 * front * smoothstep(0.1, -1.0, u))  # yüz aşağı doğru daralır
+        v.co = SKULL_ROT @ Vector((x * sx * 1.25, y * 0.53, u * 0.36)) + HC + Vector((0, 0.12, 0.15))
+    # ağız açıklığı: kafatasının ön-altı açık
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=HC + Vector((0, -0.12, -0.17)), plane_no=Vector((0, -0.55, -1)).normalized(), clear_outer=True)
+    me = bpy.data.meshes.new("skull")
     bm.to_mesh(me)
     bm.free()
-
-    def g(p, c, r):
-        return math.exp(-((p - Vector(c)).length_squared / (r * r)))
-
-    def relief(p):
-        d = 0.0
-        for s in (1, -1):
-            d += 0.03 * g(p, (0.2 * s, -0.36, 6.76), 0.07)  # elmacık kemiği
-            d -= 0.055 * g(p, (0.2 * s, -0.33, 6.58), 0.1)  # çökük yanak
-            d -= 0.045 * g(p, (0.27 * s, -0.22, 6.97), 0.1)  # çökük şakak
-            d += 0.025 * g(p, (0.17 * s, -0.12, 6.45), 0.07)  # çene köşesi
-            d -= 0.02 * g(p, (0.12 * s, -0.45, 6.89), 0.06)  # göz çukuru (sargı hafif çöker)
-        d += 0.012 * g(p, (0, -0.47, 6.98), 0.08)  # kaş kemiği
-        return d
-
-    sculpt(me, relief)
     return me
 
 
-head = head_mesh()
-head_bvh = BVHTree.FromPolygons([v.co.copy() for v in head.vertices], [tuple(p.vertices) for p in head.polygons])
+head = skull()
+bvh = BVHTree.FromPolygons([v.co.copy() for v in head.vertices], [tuple(p.vertices) for p in head.polygons])
 
 
 def surface(origin, direction):
-    hit = head_bvh.ray_cast(Vector(origin), Vector(direction).normalized(), 2.0)
-    return hit[0]
+    return bvh.ray_cast(Vector(origin), Vector(direction).normalized(), 3.0)[0]
 
 
-# Boyun: ince, kirişleri belirgin, ensede omur çıkıntısı
-add_mesh("Head_Skin", skin_mesh([(0, 0.03, 5.9), (0, -0.01, 6.25), (0, -0.06, 6.62)], chain(range(3)), [0.14, 0.12, 0.14], levels=2))
-for s in (1, -1):
-    tube("Head_Skin", [(0.17 * s, -0.06, 6.6), (0.115 * s, -0.08, 6.3), (0.05 * s, -0.13, 5.98)], [0.02, 0.026, 0.024], segs=8)  # boyun kirişi
-    tube("Head_Skin", [(0.07 * s, 0.07, 6.5), (0.075 * s, 0.1, 6.0)], [0.02, 0.025], segs=8)
+sockets = [surface(HC, (0.34 * s, -1, 0.18)) for s in (1, -1)]
+temples = [surface(HC, (1 * s, -0.4, 0.35)) for s in (1, -1)]
+cheeks = [surface(HC, (0.75 * s, -1, -0.05)) or HC + Vector((0.2 * s, -0.3, -0.05)) for s in (1, -1)]
 
-# Ağız: kafanın yüzeyini takip eden, kulaktan kulağa yırtık; ortası açık, uçları incelir
-mouth = []  # (yüzey noktası, dışa yön, açıklık)
-for k in range(27):
-    t = k / 26
-    a = math.radians(-163 + t * 146)
-    z = 6.55 + 0.08 * abs(2 * t - 1) ** 1.5
-    d = Vector((math.cos(a), math.sin(a), 0))
-    p = surface((0, -0.1, z), d)
-    if p is None:
+
+def skull_relief(p):
+    d = 0.0
+    for s in range(2):
+        d -= 0.085 * g3(p, sockets[s], 0.095)  # derin göz çukurları
+        d -= 0.04 * g3(p, temples[s], 0.12)
+        d += 0.025 * g3(p, cheeks[s] + Vector((0, 0, 0.05)), 0.06)  # elmacık
+        d -= 0.03 * g3(p, cheeks[s] - Vector((0, 0, 0.07)), 0.07)
+    d += 0.004 * noise.noise(p * 18)
+    return d
+
+
+sculpt(head, skull_relief)
+bvh = BVHTree.FromPolygons([v.co.copy() for v in head.vertices], [tuple(p.vertices) for p in head.polygons])
+eye_z = sum(s.z for s in sockets) / 2
+eye_y = sum(s.y for s in sockets) / 2
+
+# alt çene: kafatasının altından aşağı-öne sarkar (üstü açık oluk)
+JAW_ROT = Euler((0.8, 0, 0)).to_matrix()
+JAW_C = HC + Vector((0, -0.1, -0.38))
+bm = bmesh.new()
+bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=28, radius=1.0)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.05], context="VERTS")
+for v in bm.verts:
+    x, y, z = v.co
+    v.co = JAW_C + JAW_ROT @ Vector((x * 0.17 * (1 - 0.35 * smoothstep(0.2, -1, y)), y * 0.29, z * 0.11))
+jaw_edge = [v.co.copy() for v in bm.verts if any(e.is_boundary for e in v.link_edges)]
+me = bpy.data.meshes.new("jaw")
+bm.to_mesh(me)
+bm.free()
+add_mesh("Head_Skin", evaluate(me, [("SOLIDIFY", {"thickness": 0.02, "offset": -1.0})]))
+bpy.data.meshes.remove(me)
+
+skull_edge = []
+bm = bmesh.new()
+bm.from_mesh(head)
+skull_edge = [v.co.copy() for v in bm.verts if any(e.is_boundary for e in v.link_edges)]
+bm.free()
+add_mesh("Head_Skin", decimate(evaluate(head.copy(), [("SOLIDIFY", {"thickness": 0.02, "offset": -1.0})]), 5000))
+
+# ağzın içi: karanlık boğaz
+sphere("Head_Mouth", HC + Vector((0, 0.0, -0.24)), (0.17, 0.19, 0.22), rot=(0.65, 0, 0), segs=(24, 16))
+# göz çukurlarının dibi karanlık (sargının yırtığından görünür)
+sphere("Head_Mouth", sockets[1] + (HC - sockets[1]).normalized() * 0.1, (0.05, 0.03, 0.045), segs=(12, 8))
+
+
+def front_edge(points, cy):
+    pts = [p for p in points if p.y < cy]
+    return sorted(pts, key=lambda p: p.x)
+
+
+# dişler: iğne gibi, uzun, düzensiz
+up_dir = Vector((0, 0, -1))
+last = None
+for p in front_edge(skull_edge, HC.y - 0.02):
+    if last is not None and (p - last).length < 0.032:
         continue
-    mouth.append((p, d, 0.012 + 0.058 * (1 - abs(2 * t - 1)) ** 1.2))
-tube("_Cutter", [p - d * 0.02 for p, d, _ in mouth], [r for _, _, r in mouth], segs=12, flat=2.2)
+    last = p
+    if random.random() < 0.15:
+        continue
+    base = p + Vector((0, 0.012, 0.012))
+    cone("Head_Teeth", base, base + up_dir * random.uniform(0.07, 0.15) + Vector((0, random.uniform(0, 0.03), 0)), random.uniform(0.01, 0.016), 0.0015, segs=5)
+jaw_up = JAW_ROT @ Vector((0, 0, 1))
+last = None
+for p in front_edge(jaw_edge, JAW_C.y + 0.05):
+    if last is not None and (p - last).length < 0.034:
+        continue
+    last = p
+    if random.random() < 0.2:
+        continue
+    base = p - jaw_up * 0.01
+    cone("Head_Teeth", base, base + jaw_up * random.uniform(0.05, 0.11) + Vector((random.uniform(-0.01, 0.01), 0, 0)), random.uniform(0.01, 0.015), 0.0015, segs=5)
+# ağzın yanlarında çeneler arasında gerilmiş deri lifleri
 for s in (1, -1):
-    tube("_Cutter", [(0.028 * s, -0.62, 6.74), (0.025 * s, -0.42, 6.77)], 0.019, segs=6)  # burun yok, sadece delikler
-me_cut = bpy.data.meshes.new("cut")
-parts.pop("_Cutter").to_mesh(me_cut)
-cut_ob = bpy.data.objects.new("cut", me_cut)
-scene.collection.objects.link(cut_ob)
-carved = evaluate(head.copy(), [("BOOLEAN", {"object": cut_ob, "operation": "DIFFERENCE", "solver": "EXACT", "use_self": True, "use_hole_tolerant": True})])
-bpy.data.objects.remove(cut_ob)
-add_mesh("Head_Skin", decimate(carved, 5000))
+    ups = sorted([p for p in skull_edge if p.x * s > 0.08], key=lambda p: -abs(p.x))[:6]
+    lows = sorted([p for p in jaw_edge if p.x * s > 0.06], key=lambda p: -abs(p.x))[:6]
+    for k in range(min(3, len(ups), len(lows))):
+        a, b = ups[k * 2], lows[k * 2]
+        mid = (a + b) / 2 + Vector((0.01 * s, 0, -0.02))
+        tube("Head_Skin", [a, mid, b], [0.01, 0.006, 0.01], segs=5)
 
-# Ağzın içi karanlık (kesiğin dibinde), dişler kesiğin kenarlarında: düzensiz, eksik, eğri
-tube("Head_Mouth", [p - d * (0.02 + r * 1.25) for p, d, r in mouth], [r * 0.9 for _, _, r in mouth], segs=10, flat=1.3)
-for s in (1, -1):
-    sphere("Head_Mouth", (0.026 * s, -0.43, 6.77), (0.02, 0.03, 0.022), segs=(8, 6))
-for p, d, r in mouth[1:-1]:
-    for upper in (True, False):
-        if random.random() < 0.2:
-            continue  # eksik diş
-        sgn = 1 if upper else -1
-        base = p - d * 0.025 + Vector((0, 0, sgn * r * 0.85))
-        h = r * random.uniform(0.7, 1.35) * (1.0 if upper else 0.85)
-        tilt = d * random.uniform(-0.005, 0.02) + Vector((random.uniform(-0.01, 0.01), 0, 0))
-        cone("Head_Teeth", base, base + Vector((0, 0, -sgn * h)) + tilt, random.uniform(0.012, 0.021), 0.002, segs=5)
-
-# Sargı: gözlerin üstünden sıkıca sarılı şerit (önde aşağıda, arkada yukarıda), üstünde ikinci tur,
-# tepeden çapraz geçen bir şerit ve arkada sarkan uçlar
-wrinkle = lambda p: 0.005 * noise.noise(p * 16)
+# Sargı: göz çukurlarına çökmüş, arkaya doğru yükselen turlar
+wrinkle = lambda p: 0.004 * noise.noise(p * 16)
+K = 0.15  # arkaya doğru yükselme
 bands = [
-    # (kalınlık katmanı, alt düzlem, üst düzlem): düzlemler (nokta, normal)
-    (0.012, ((0, 0, 6.84), (0, 0.14, -1)), ((0, 0, 6.97), (0, -0.14, 1))),  # gözlerin üstü
-    (0.026, ((0, 0, 6.93), (0.15, 0.25, -1)), ((0, 0, 7.04), (-0.15, -0.25, 1))),  # alına çapraz
-    (0.04, ((0, 0, 6.78), (-0.2, 0.05, -1)), ((0, 0, 6.87), (0.2, -0.05, 1))),  # bir göze kayan tur
-    (0.03, ((0, 0, 7.02), (0.05, -0.35, -1)), ((0, 0, 7.12), (-0.05, 0.35, 1))),  # alnın üstü
+    (0.01, eye_z - 0.11, eye_z + 0.08, 0.0, True),
+    (0.022, eye_z + 0.04, eye_z + 0.14, 0.25, False),
+    (0.03, eye_z - 0.13, eye_z - 0.03, -0.3, False),
 ]
-for off, lo, hi in bands:
-    add_mesh("Head_Bandage", decimate(shell(head, off, 0.012, planes=[lo, hi], push=wrinkle), 800))
-# tepeden çapraz geçen şerit
-add_mesh("Head_Bandage", decimate(shell(head, 0.022, 0.012, planes=[((0.06, 0, 0), (1, 0, 0.3)), ((-0.06, 0, 0), (-1, 0, -0.3)), ((0, 0, 6.93), (0, 0, -1))], push=wrinkle), 800))
-tube("Head_Bandage", [(0.07, 0.3, 7.0), (0.11, 0.4, 6.78), (0.09, 0.43, 6.5), (0.13, 0.41, 6.22)], [0.05, 0.045, 0.04, 0.03], segs=6, flat=0.35)
-tube("Head_Bandage", [(-0.05, 0.3, 7.02), (-0.1, 0.39, 6.84), (-0.07, 0.42, 6.64)], [0.045, 0.04, 0.03], segs=6, flat=0.35)
+tear_eye = sockets[1]
+for off, lo, hi, roll, torn in bands:
+    planes = [((0, eye_y, hi), (-roll, -K, 1)), ((0, eye_y, lo), (roll, K, -1))]
+    tear = (lambda c: (c - tear_eye).length < 0.045 + 0.015 * noise.noise(c * 30)) if torn else None
+    add_mesh("Head_Bandage", decimate(shell(head, off, 0.011, planes=planes, tear=tear, push=wrinkle), 900))
+back = surface(HC + Vector((0, 0, 0.12)), (0, 1, 0.3))
+if back:
+    tube("Head_Bandage", [back, back + Vector((0.05, 0.08, -0.2)), back + Vector((0.03, 0.1, -0.45)), back + Vector((0.07, 0.08, -0.7))], [0.045, 0.04, 0.035, 0.025], segs=6, flat=0.35)
+    tube("Head_Bandage", [back + Vector((-0.04, 0, 0.02)), back + Vector((-0.08, 0.07, -0.15)), back + Vector((-0.06, 0.1, -0.35))], [0.04, 0.035, 0.025], segs=6, flat=0.35)
 
-# Göz yerlerinden sızan kan: sargının üstünde leke, altından yanağa inen damlalar
-eyes = []
-for s in (1, -1):
-    p = surface((0.12 * s, -0.1, 6.92), (0, -1, 0))
-    eyes.append(p)
-
-
-def stain(c):
-    for e in eyes:
-        dx, dz = c.x - e.x, c.z - e.z
-        if c.y < -0.2 and dx * dx + dz * dz < (0.06 + 0.018 * noise.noise(c * 22)) ** 2:
-            return True
-        # damla: gözün altından aşağı ince iz
-        if c.y < -0.2 and abs(dx - 0.012 * math.sin(dz * 30)) < 0.012 and e.z - 0.26 < c.z < e.z:
-            return True
-    return False
-
-
-
-
-def on_band(p):
-    """Leke, o noktadaki en üst sargı katmanının üstüne çıkar."""
-    top = 0.0
-    for off, lo, hi in bands:
-        inside = all((p - Vector(c)).dot(Vector(n)) <= 0 for c, n in (lo, hi))
-        if inside:
-            top = max(top, off + 0.012 + 0.002)
-    return top
-
-
-add_mesh("Head_Blood", shell(head, 0.003, 0.004, keep=stain, push=on_band, subdiv=1))
-# kafada dikiş izi
-for i in range(9):
-    t = i / 8
-    p = surface((0, -0.05, 6.95), (0.18 * math.sin(t * 2.5), -0.45 + 0.95 * t, 1.0))
-    if p:
-        cone("Head_Dirt", p + Vector((-0.04, 0, 0)), p + Vector((0.04, 0, 0)), 0.009, 0.009, segs=4)
+# Sargının altından yanağa süzülen kan
+for e in sockets:
+    for dx in (-0.02, 0.015):
+        pts, rads = [], []
+        for k in range(8):
+            z = eye_z - 0.12 - k * 0.035
+            hit = bvh.find_nearest(Vector((e.x + dx + 0.008 * math.sin(k * 1.7), e.y - 0.2, z)))
+            if hit[0] is None:
+                break
+            pts.append(hit[0] + hit[1] * 0.006)
+            rads.append(0.011 * (1 - k / 9))
+        if len(pts) > 2:
+            tube("Head_Blood", pts, rads, segs=5)
+# sargıda kan lekesi
+add_mesh("Head_Blood", shell(head, 0.024, 0.003, keep=lambda c: any((c - e).length < 0.07 + 0.02 * noise.noise(c * 25) for e in sockets) and (c - tear_eye).length > 0.05, subdiv=1))
 bpy.data.meshes.remove(head)
-
-###########################################################################
-# Kollar: dizlere kadar uzun, kemikli dirsek, örümcek gibi uzun eğri parmaklar
-###########################################################################
-for side, group in ((1, "LeftArm"), (-1, "RightArm")):
-    sx = 0.95 * side
-    pts = [
-        (sx, 0.0, 5.95),  # 0 omuz
-        (sx * 1.03, 0.02, 5.6),  # omuz kası
-        (sx * 1.06, 0.07, 5.0),
-        (sx * 1.08, 0.11, 4.45),
-        (sx * 1.09, 0.14, 4.22),  # 4 dirsek
-        (sx * 1.1, 0.08, 3.95),
-        (sx * 1.11, 0.0, 3.35),
-        (sx * 1.12, -0.1, 2.72),  # 7 bilek
-        (sx * 1.12, -0.15, 2.45),  # 8 avuç
-    ]
-    radii = [0.155, (0.13, 0.12), 0.085, 0.078, (0.095, 0.1), (0.1, 0.09), 0.068, (0.055, 0.045), (0.1, 0.042)]
-    edges = chain(range(len(pts)))
-    for f in range(4):
-        off = (f - 1.5) * 0.06
-        ln = 1.0 - abs(f - 1.3) * 0.12
-        x0 = sx * 1.12 + off * side * 0.4
-        y0 = -0.17 - off * 0.6
-        seg = [
-            (x0, y0, 2.3),
-            (x0 + off * side * 0.1, y0 - 0.06 - off * 0.1, 2.3 - 0.28 * ln),
-            (x0 + off * side * 0.15, y0 - 0.16 - off * 0.15, 2.3 - 0.52 * ln),
-            (x0 + off * side * 0.18, y0 - 0.3 - off * 0.15, 2.3 - 0.68 * ln),
-        ]
-        i0 = len(pts)
-        pts += seg
-        radii += [0.03, 0.031, 0.026, 0.015]
-        edges += [(8, i0), (i0, i0 + 1), (i0 + 1, i0 + 2), (i0 + 2, i0 + 3)]
-        tip = Vector(seg[3])
-        dirn = (tip - Vector(seg[2])).normalized()
-        cone(f"{group}_Nails", tip - dirn * 0.02, tip + dirn * 0.07, 0.017, 0.003, segs=6)
-    i0 = len(pts)
-    thumb_x = sx * 1.12 - 0.06 * side
-    pts += [(thumb_x, -0.24, 2.38), (thumb_x - 0.03 * side, -0.35, 2.17), (thumb_x - 0.04 * side, -0.42, 2.02)]
-    radii += [0.034, 0.028, 0.017]
-    edges += [(8, i0), (i0, i0 + 1), (i0 + 1, i0 + 2)]
-    arm = skin_mesh(pts, edges, radii, levels=2)
-    # Önlüğün yırtık kolu: omza oturur, aşağıda bollaşır
-    sleeve = shell(
-        arm, 0.05, 0.03,
-        planes=[((0, 0, 5.22), (0, 0, -1)), ((0.8 * side, 0, 0), (-side, 0, 0))],
-        tear=lambda c: c.z < 5.45 and noise.noise(c * 6 + Vector((side, 0, 0))) > -0.15,
-        push=lambda p: max(0.0, 5.75 - p.z) * 0.12,
-    )
-    add_mesh(f"{group}_Gown", decimate(sleeve, 900))
-    add_mesh(f"{group}_Skin", decimate(arm, 3500))
-    if side < 0:
-        # Sağ bilekte hasta bilekliği
-        cloth("RightArm_Band", [(2.86, 0.068, 0.058), (2.74, 0.066, 0.056)], center=(sx * 1.12, -0.085), segs=16, jag=0.0, thickness=0.012)
-
 ###########################################################################
 # Nesneleri oluştur
 ###########################################################################
@@ -633,7 +635,7 @@ def material(kind):
         bsdf = m.node_tree.nodes.get("Principled BSDF")
         if bsdf:
             bsdf.inputs["Base Color"].default_value = (*COLORS[kind], 1)
-            bsdf.inputs["Roughness"].default_value = {"Skin": 0.45, "Mouth": 0.3, "Teeth": 0.4, "Blood": 0.3}.get(kind, 0.9)
+            bsdf.inputs["Roughness"].default_value = {"Skin": 0.7, "Mouth": 1.0, "Teeth": 0.45, "Blood": 0.35}.get(kind, 0.9)
         materials[kind] = m
     return materials[kind]
 
@@ -665,6 +667,7 @@ markers = dict(JOINTS)
 markers["Origin"] = (0, 0, 0)
 markers["RootPoint"] = (0, 0, HIP)
 markers["Front"] = (0, -1, 0)
+markers["HeadCenter"] = tuple(HC)
 for name, pos in markers.items():
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=0.06)
@@ -751,8 +754,8 @@ if RENDER:
 
     def pose(on):
         """Oyundaki duruş: belden öne kambur, baş kalkık ve yana eğik, kollar sarkık."""
-        waist = rot_about(JOINTS["J_Waist"], (math.radians(18), 0, 0)) if on else Matrix()
-        neck = waist @ rot_about(JOINTS["J_Neck"], (math.radians(-12), math.radians(12), 0)) if on else Matrix()
+        waist = rot_about(JOINTS["J_Waist"], (math.radians(22), 0, 0)) if on else Matrix()
+        neck = waist @ rot_about(JOINTS["J_Neck"], (math.radians(-20), math.radians(10), 0)) if on else Matrix()
         for ob in objects:
             group = ob.name.split("_")[0]
             if group == "Torso":
@@ -761,7 +764,7 @@ if RENDER:
                 ob.matrix_world = neck
             elif group in ("LeftArm", "RightArm"):
                 j = JOINTS["J_" + group.replace("Arm", "Shoulder")]
-                ob.matrix_world = waist @ rot_about(j, (math.radians(-10), 0, 0)) if on else Matrix()
+                ob.matrix_world = waist @ rot_about(j, (math.radians(-6), 0, 0)) if on else Matrix()
             else:
                 ob.matrix_world = Matrix()
 
@@ -780,7 +783,9 @@ if RENDER:
         shot("hunter_34.png", (6.5, -8.5, 4.8), (0, 0, 3.8), lens=45)
     if "side" in SHOTS:
         shot("hunter_side.png", (11, 0, 4.0), (0, 0, 3.8), lens=45)
+    if "low" in SHOTS:
+        shot("hunter_low.png", (1.8, -5.2, 1.0), (0, -0.6, 4.6), lens=22)
     pose(False)
     if "face" in SHOTS:
-        shot("hunter_face.png", (0.9, -3.0, 6.9), (0, -0.2, 6.7), lens=55, res=(900, 900))
+        shot("hunter_face.png", (0.9, -3.3, 6.95), (0, -0.55, 6.75), lens=55, res=(900, 900))
     print("Önizlemeler:", OUT)
