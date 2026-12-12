@@ -148,6 +148,9 @@ export type Wing = {
 	bossRoom: number,
 	keyRoom: number?, -- "search": anahtar bu odadaki bir dolapta
 	fuseRooms: { number }, -- "puzzle": sigortalar bu odalarda
+	nodes: { { x: number, y: number } }, -- koridor kavşakları (yaratıkların yol bulması için)
+	edges: { { a: number, b: number } }, -- kavşakları bağlayan koridorlar
+	entranceNode: number,
 }
 export type Area = { x0: number, y0: number, x1: number, y1: number, walls: { Wall }, lamps: { Lamp } }
 export type Layout = {
@@ -274,6 +277,9 @@ local function buildWing(rng: Rng, index: number, entranceX: number, wingY0: num
 		bossRoom = 0,
 		keyRoom = nil,
 		fuseRooms = {},
+		nodes = {},
+		edges = {},
+		entranceNode = nodeId(entranceCol, 1),
 	}
 
 	-- Koridorlar: rastgele ağaç (her kavşağa ulaşılır) + %30 ihtimalle ek koridorlar (döngüler)
@@ -324,6 +330,12 @@ local function buildWing(rng: Rng, index: number, entranceX: number, wingY0: num
 		for i = 1, NX do
 			nodeX[nodeId(i, j)] = xs[i]
 			nodeY[nodeId(i, j)] = ys[j]
+			wing.nodes[nodeId(i, j)] = { x = xs[i], y = ys[j] }
+		end
+	end
+	for _, edge in allEdges do
+		if edges[edge.key] then
+			table.insert(wing.edges, { a = edge.a, b = edge.b })
 		end
 	end
 	local dist: { number } = {}

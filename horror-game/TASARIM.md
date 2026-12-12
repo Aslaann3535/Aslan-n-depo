@@ -39,7 +39,7 @@ Haritalar **sırayla** açılır: bir haritayı bitiren, sonrakini açar. Odadak
 - **Anahtar (karışık):**
   - **Arama:** Anahtar odalardan birindeki bir dolapta saklı (girişten uzak odalardan biri).
   - **Bulmaca:** 3 sigorta odalara dağılmış. Sigorta kutusuna takılınca elektrik gelir, yanındaki dolap açılır, anahtar içinde.
-  - **Boss:** Anahtar boss odasındaki masada. Yaratıklar gelince boss'u yenince düşecek. Son kanat her zaman boss.
+  - **Boss:** Anahtar boss'un boynunda asılı. Boss odasının duvarlarında 3 şalter var; üçü de indirilince boss sersemler ve anahtar yere düşer. Boss'a vurulmaz: biri boss'u oyalarken diğerleri şalterleri indirir. Son kanat her zaman boss.
 - **Takım malı:** Anahtar ve sigortalar takımın ortak malı. Biri bulunca herkes görür.
 - **Dolaplar:** Dolap, çekmece ve sandıklar aranabilir (basılı tut). İçinden pil (+35) çıkabilir, çoğu boş.
 - **Ölüm:** Canı biten oyuncu birkaç saniye sonra öldüğü kanadın girişinde doğar. Envanter gelince ceza olarak bir eşyasını kaybedecek.
@@ -49,6 +49,21 @@ Haritalar **sırayla** açılır: bir haritayı bitiren, sonrakini açar. Odadak
 ## 4. Yaratıklar
 - **Tarz:** Ürkütücü ama kansız (tüm yaşlara uygun)
 - **Tema:** Deney geçirmiş, bozulmuş hastalar
+
+### Gezgin (ilk yaratık, yapıldı)
+- Uzun, sıska, gözleri sargılı bir hasta. **Görmez, sesle avlanır.**
+- **Ses:** Koşmak çok gürültülü (42 birim), yürümek az (11), durmak sessiz. Kapı açmak, kilitli kapıyı zorlamak, dolap aramak, sigorta takmak, şalter indirmek ve büyük kapıyı açmak da ses çıkarır. Ses koridorlardan dolaşarak gider (duvarın arkasındaki koşu daha az duyulur).
+- **Davranış:** Gezinir; ara sıra oyuncuların çevresine doğru gelir. Ses duyunca oraya gider, yüksek ya da yakın sesse koşar (oyuncunun yürüyüşünden hızlı, koşusundan yavaş). Duymayı bırakınca son duyduğu yerin çevresini arar. Kapıları iterek açar.
+- **Yakalanınca:** 1 can gider (ekran kızarır, kamera yaratığa döner). Yaratık birkaç saniye uzaklaşır, kimseyi duymaz. 4 saniye dokunulmazlık.
+- **Kaçmak:** Koşarak aradaki mesafeyi aç, sonra yürü ya da dur; ya da bir dolaba saklan. Peşindeyken gözünün önünde dolaba girersen seni oradan çeker.
+- **Sayı:** Normal 1-1-1-1-2, Zor 1-1-2-2-2, Kabus 1-2-2-2-3 (kanat başına). İlk kanatta oyun başladıktan biraz sonra gelir (Normal 45 sn).
+- Yaklaştıkça ekranın kenarları kızarır, kamera titrer, ağır adım sesleri duyulur.
+
+### Saklanma (yapıldı)
+- Odalardaki ve koridorlardaki dolaplara (locker) girilir. İçeriden havalandırma aralıklarından bakılır, fener kapanır. E ile çıkılır. Bir dolapta bir kişi.
+
+### Boss odası (yapıldı)
+- Boss odadan çıkmaz, odaya gireni kovalar (sütunların etrafından dolaşır). 3 şalter indirilince sersemler. Kırmızı gözlü, maskeli dev doktor; önlüğünün rengi kanadın temasına göre değişir.
 
 ### Bosslar
 Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipleri:
@@ -61,6 +76,7 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 > Hangi boss'un hangi haritada ve kanatta olacağı henüz kesin değil.
 
 ### Küçük tehlikeler (haritada rastgele çıkar)
+- **Cam kırıkları (yapıldı):** Bazı koridorlarda yerde cam var. Üstünden geçmek (yürürken bile) çok ses çıkarır. Ekrandaki SES göstergesi kırmızıya fırlar.
 - **Işık söndüren:** Işıklar titreyip söner, karanlıkta bir şey yaklaşır, saklanman gerekir
 - **Tavan sürüngüsü:** Tavanda gezer, altından geçerken yukarı bakmazsan saldırır
 - **Bakarsan saldırır:** Ona bakarsan canın azalır, başını çevirmen gerekir
@@ -112,11 +128,12 @@ Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipler
 ## Yol haritası
 1. ~~Lobi, OYNA menüsü, oda sistemi, asansör animasyonu, yuvarlak E göstergesi~~ (bitti)
 2. ~~Açık harita üretici: kanatlar, koridorlar, odalar, sahte kapılar, anahtarlar, kat planları (ilk harita: Terk edilmiş hastane)~~ (bitti)
-3. **Yaratıklar ve küçük tehlikeler** (sıradaki iş)
-4. Eşyalar, envanter, saklanma, bulmacalar
-5. Sesler (yapay zekâyla üretilecek)
-6. Diğer 3 harita
-7. Para, dükkân, başarımlar
+3. ~~Yaratıklar: sesle avlanan gezgin, saklanma, boss odası ve şalterler, cam kırıkları~~ (bitti; diğer yaratık ve tehlikeler sonra eklenecek)
+4. **Görseller:** Blender'da modüler parçalar (duvar, kapı, zemin, eşyalar, yaratıklar) (sıradaki iş)
+5. Eşyalar, envanter, bulmacalar
+6. Sesler (yapay zekâyla üretilecek)
+7. Diğer 3 harita
+8. Para, dükkân, başarımlar
 
 ## Açık konular
 - Bossların hangi harita ve kanatta olacağı, isimleri ve detaylı davranışları

@@ -136,7 +136,7 @@ local function start(party: PartyService.Party)
 
 	local slot = freeSlot()
 	local seed = Random.new():NextInteger(1, 2 ^ 30)
-	local map = OpenMap.new(CFrame.new(slot * SLOT_SPACING, 0, 0), `Game{slot}`, seed, table.clone(players))
+	local map = OpenMap.new(CFrame.new(slot * SLOT_SPACING, 0, 0), `Game{slot}`, seed, table.clone(players), difficulty.id)
 	local match: Match = {
 		party = party,
 		slot = slot,
@@ -176,6 +176,13 @@ function GameService.init()
 	PartyService.onStart = start
 	PlayerService.respawnPoint = respawnPoint
 	Players.PlayerRemoving:Connect(playerLeft)
+	-- Dolaptan çıkmak (istemci E'ye basınca)
+	Remotes.get("Hide").OnServerEvent:Connect(function(player)
+		local match = matchOf(player)
+		if match then
+			match.map:exitHide(player)
+		end
+	end)
 end
 
 return GameService

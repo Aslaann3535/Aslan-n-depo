@@ -9,6 +9,9 @@ local NAMES = {
 	"Elevator", -- sunucu -> istemci: asansör kapanma animasyonu
 	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı, isteğe bağlı %s değeri; "@Anahtar" ise o da çevrilir)
 	"ShowPlan", -- sunucu -> istemci: kanadın kat planı (WingBuilder.planData)
+	"Caught", -- sunucu -> istemci: yaratık seni yakaladı (yaratığın modeli)
+	"Hide", -- sunucu -> istemci: dolaba girdin/çıktın (true, dolap | false); istemci -> sunucu: dolaptan çık
+	"Noise", -- sunucu -> istemci: çok ses çıkardın (ör. "Glass")
 }
 
 local Remotes = {}

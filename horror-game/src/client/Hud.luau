@@ -1,4 +1,5 @@
--- Ekran göstergeleri: sol altta can (3 kalp), nefes ve pil; sol üstte takım arkadaşları.
+-- Ekran göstergeleri: sol altta can (3 kalp), nefes, pil ve ses; sol üstte takım arkadaşları.
+-- Ses göstergesi: ne kadar gürültü yaptığını gösterir (yaratıklar sesle avlanır). Durmak sessiz, koşmak çok gürültülü.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -6,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local Text = require(Shared:WaitForChild("Text"))
 
 local Controls = require(script.Parent:WaitForChild("Controls"))
@@ -67,8 +69,8 @@ function Hud.init()
 	-- Sol alt
 	local panel = Instance.new("Frame")
 	panel.BackgroundTransparency = 1
-	panel.Size = UDim2.fromOffset(250, 90)
-	panel.Position = UDim2.new(0, 20, 1, -110)
+	panel.Size = UDim2.fromOffset(250, 112)
+	panel.Position = UDim2.new(0, 20, 1, -132)
 	panel.Parent = gui
 
 	local heartRow = {}
@@ -86,6 +88,12 @@ function Hud.init()
 	end
 	local staminaFill = bar(panel, Text.get("Stamina"), 40, Color3.fromRGB(200, 200, 190))
 	local batteryFill = bar(panel, Text.get("Battery"), 62, Color3.fromRGB(240, 200, 90))
+	local noiseFill = bar(panel, Text.get("Noise"), 84, Color3.fromRGB(120, 200, 120))
+	local noise = 0
+	local spikeUntil = 0
+	Remotes.get("Noise").OnClientEvent:Connect(function()
+		spikeUntil = os.clock() + 1
+	end)
 
 	-- Sol üst: takım
 	local team = Instance.new("Frame")
@@ -100,7 +108,7 @@ function Hud.init()
 	teamTitle.LayoutOrder = 0
 	local rows: { [Player]: TextLabel } = {}
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local health = if humanoid then humanoid.Health else 0
 		local maxHealth = player:GetAttribute("MaxHealth") or Config.MaxHealth
@@ -111,6 +119,28 @@ function Hud.init()
 		staminaFill.Size = UDim2.fromScale(Controls.stamina / Config.StaminaMax, 1)
 		staminaFill.BackgroundColor3 = if Controls.exhausted then Color3.fromRGB(150, 60, 60) else Color3.fromRGB(200, 200, 190)
 		batteryFill.Size = UDim2.fromScale((player:GetAttribute("Battery") or 0) / Config.BatteryMax, 1)
+
+		-- Ses: hıza göre (sunucudaki yaratıkların duyduğu eşiklerle aynı)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local target = 0.03
+		if root and not player:GetAttribute("Hiding") then
+			local v = root.AssemblyLinearVelocity
+			local speed = math.sqrt(v.X * v.X + v.Z * v.Z)
+			if speed > 16 then
+				target = 1
+			elseif speed > 4 then
+				target = 0.3
+			end
+		end
+		if os.clock() < spikeUntil then
+			target = 1
+		end
+		noise += (target - noise) * math.min(1, dt * (if target > noise then 12 else 3))
+		noiseFill.Size = UDim2.fromScale(math.max(0.03, noise), 1)
+		noiseFill.BackgroundColor3 = if noise > 0.6
+			then Color3.fromRGB(220, 60, 50)
+			elseif noise > 0.2 then Color3.fromRGB(230, 190, 70)
+			else Color3.fromRGB(120, 200, 120)
 	end)
 
 	-- Üst orta: görev (hangi kanattayız, anahtar, sigortalar)
@@ -150,6 +180,8 @@ function Hud.init()
 		local needed = player:GetAttribute("MapFusesNeeded") or 0
 		if player:GetAttribute("MapKey") then
 			taskLine.Text = Text.get("ObjKeyFound")
+		elseif (player:GetAttribute("MapLeversNeeded") or 0) > 0 then
+			taskLine.Text = string.format(Text.get("ObjBoss"), `{player:GetAttribute("MapLevers") or 0}/{player:GetAttribute("MapLeversNeeded")}`)
 		elseif needed > 0 then
 			local text = string.format(Text.get("ObjFuses"), `{player:GetAttribute("MapFusesInserted") or 0}/{needed}`)
 			local held = player:GetAttribute("MapFusesHeld") or 0
@@ -161,7 +193,7 @@ function Hud.init()
 			taskLine.Text = Text.get("ObjFindKey")
 		end
 	end
-	for _, name in { "InGame", "MapWing", "MapWingName", "MapKey", "MapFusesNeeded", "MapFusesInserted", "MapFusesHeld" } do
+	for _, name in { "InGame", "MapWing", "MapWingName", "MapKey", "MapFusesNeeded", "MapFusesInserted", "MapFusesHeld", "MapLeversNeeded", "MapLevers" } do
 		player:GetAttributeChangedSignal(name):Connect(updateObjective)
 	end
 	updateObjective()

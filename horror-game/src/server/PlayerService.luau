@@ -100,6 +100,10 @@ local function setupCharacter(player: Player, character: Model)
 end
 
 local function onPlayerAdded(player: Player)
+	-- Fener başka yerden de kapatılabilir (ör. dolaba saklanınca): ışık özelliği izler
+	player:GetAttributeChangedSignal("FlashlightOn"):Connect(function()
+		syncLight(player)
+	end)
 	player:SetAttribute("Battery", Config.BatteryMax)
 	player:SetAttribute("FlashlightOn", false)
 	player:SetAttribute("InGame", false)
@@ -130,7 +134,7 @@ function PlayerService.init()
 
 	Remotes.get("ToggleFlashlight").OnServerEvent:Connect(function(player)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if not humanoid or humanoid.Health <= 0 then
+		if not humanoid or humanoid.Health <= 0 or player:GetAttribute("Hiding") then
 			return
 		end
 		local on = not player:GetAttribute("FlashlightOn")

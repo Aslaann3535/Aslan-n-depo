@@ -1,6 +1,7 @@
 -- Kanat temaları ve eşyalar. Eşyalar şimdilik düz bloklar, sonra modellerle değişecek.
 -- Her eşya bir duvara dayanır: build(add, cf) çağrılırken cf zemindeki duvar yüzündedir, LookVector odanın içine bakar.
 -- w: duvar boyunca genişlik, d: odaya doğru derinlik. container = true olan eşyalar aranabilir (dolap, çekmece...).
+-- hide = true olan eşyaların içine saklanılır (dolap/locker).
 local Decor = {}
 
 export type AddFn = (size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, name: string?) -> Part
@@ -9,6 +10,7 @@ export type Prop = {
 	w: number,
 	d: number,
 	container: boolean?,
+	hide: boolean?,
 	build: (add: AddFn, cf: CFrame, rng: Random) -> Part?,
 }
 
@@ -79,7 +81,7 @@ Props.cabinet = {
 Props.locker = {
 	w = 2.4,
 	d = 1.8,
-	container = true,
+	hide = true,
 	build = function(add, cf)
 		local body = add(Vector3.new(2.2, 7.4, 1.6), cf * CFrame.new(0, 3.7, -0.85), rgb(95, 110, 120), M.Metal, "Locker")
 		for i = 0, 2 do
@@ -345,7 +347,7 @@ Decor.Themes = {
 		doorMaterial = M.Wood,
 		props = { "bed", "nightstand", "bed", "cabinet", "ivStand", "locker", "nightstand" },
 		center = { "gurney", "none", "none" },
-		corridorProps = { "bench", "gurney", "wheelchair" },
+		corridorProps = { "bench", "gurney", "wheelchair", "locker", "locker" },
 	},
 	morgue = {
 		nameKey = "WingMorgue",
@@ -360,7 +362,7 @@ Decor.Themes = {
 		doorMaterial = M.Metal,
 		props = { "morgueDrawers", "cabinet", "shelf", "morgueDrawers", "locker" },
 		center = { "autopsy", "autopsy", "gurney" },
-		corridorProps = { "gurney", "gurney", "bench" },
+		corridorProps = { "gurney", "gurney", "bench", "locker", "locker" },
 	},
 	lab = {
 		nameKey = "WingLab",
@@ -375,7 +377,7 @@ Decor.Themes = {
 		doorMaterial = M.Metal,
 		props = { "labBench", "shelf", "cabinet", "cage", "labBench", "locker" },
 		center = { "worktable", "worktable", "none" },
-		corridorProps = { "bench", "crate", "gurney" },
+		corridorProps = { "bench", "crate", "gurney", "locker", "locker" },
 	},
 	basement = {
 		nameKey = "WingBasement",
@@ -390,7 +392,7 @@ Decor.Themes = {
 		doorMaterial = M.CorrodedMetal,
 		props = { "crate", "shelf", "boilerTank", "crate", "locker" },
 		center = { "puddles", "puddles", "none" },
-		corridorProps = { "crate", "crate", "bench" },
+		corridorProps = { "crate", "crate", "bench", "locker", "locker" },
 		pipes = true,
 	},
 	office = {
@@ -404,9 +406,9 @@ Decor.Themes = {
 		roomFloorMaterial = M.Wood,
 		door = rgb(80, 52, 36),
 		doorMaterial = M.Wood,
-		props = { "desk", "fileCabinet", "bookshelf", "cabinet", "fileCabinet", "bookshelf" },
+		props = { "desk", "fileCabinet", "bookshelf", "cabinet", "fileCabinet", "bookshelf", "locker" },
 		center = { "rug", "rug", "none" },
-		corridorProps = { "bench", "bench", "wheelchair" },
+		corridorProps = { "bench", "bench", "wheelchair", "locker", "locker" },
 	},
 } :: { [string]: Theme }
 

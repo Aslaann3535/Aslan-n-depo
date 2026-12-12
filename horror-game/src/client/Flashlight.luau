@@ -57,7 +57,7 @@ function Flashlight.init()
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if not head or not humanoid or humanoid.Health <= 0 then
+		if not head or not humanoid or humanoid.Health <= 0 or player:GetAttribute("Hiding") then
 			light.Enabled = false
 			spill.Enabled = false
 			viewModel.Parent = nil

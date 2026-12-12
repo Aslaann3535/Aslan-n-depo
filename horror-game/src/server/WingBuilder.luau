@@ -21,10 +21,15 @@ export type Ctx = {
 
 export type BuiltDoor = { door: MapLayout.Door, panel: BasePart, prompt: ProximityPrompt, cframe: CFrame }
 export type BuiltPickup = { part: BasePart, prompt: ProximityPrompt, room: number }
+export type BuiltLever = { part: BasePart, handle: BasePart, light: BasePart, prompt: ProximityPrompt, hinge: CFrame }
+export type BuiltBoss = { room: MapLayout.Room, obstacles: { { x: number, y: number, r: number } }, levers: { BuiltLever } }
 export type Built = {
 	model: Model,
 	doors: { BuiltDoor },
 	containers: { BuiltPickup },
+	hides: { BuiltPickup }, -- içine saklanılan dolaplar
+	glass: { { x: number, y: number, r: number, part: BasePart } }, -- cam kırıkları (üstünden geçmek ses çıkarır)
+	boss: BuiltBoss?, -- boss kanadında boss odası ve şalterler
 	fuses: { BuiltPickup },
 	plans: { BuiltPickup },
 	key: BuiltPickup?, -- boss odasındaki ya da sigorta dolabındaki anahtar
@@ -192,7 +197,7 @@ end
 -- Oda dekoru
 ---------------------------------------------------------------------------
 
-type Pickups = { containers: { BuiltPickup }, fuses: { BuiltPickup } }
+type Pickups = { containers: { BuiltPickup }, fuses: { BuiltPickup }, hides: { BuiltPickup } }
 
 -- Kapıların önü boş kalsın: her kapının iki yanında 6 birim derinliğinde alan
 local function doorZones(doors: { MapLayout.Door }): { Rect }
@@ -227,10 +232,11 @@ local function footprint(line: WallLine, t: number, w: number, d: number): Rect
 	return { x0 = math.min(ax, bx), y0 = math.min(ay, by), x1 = math.max(ax, bx), y1 = math.max(ay, by) }
 end
 
--- Duvar boyunca eşyaları dizer. Döndürdüğü ana parçalar aranabilir dolaplardır.
-local function lineProps(add: Decor.AddFn, ctx: Ctx, line: WallLine, names: { string }, occupied: { Rect }, maxCount: number, gapMin: number, gapMax: number): { Part }
+-- Duvar boyunca eşyaları dizer. Aranabilir dolapları ve saklanılan dolapları döndürür.
+local function lineProps(add: Decor.AddFn, ctx: Ctx, line: WallLine, names: { string }, occupied: { Rect }, maxCount: number, gapMin: number, gapMax: number): ({ Part }, { Part })
 	local rng = ctx.rng
 	local containers = {}
+	local hides = {}
 	local t = 4.5 + rng:NextNumber(0, 3) -- köşeler boş kalır
 	local placed = 0
 	while placed < maxCount do
@@ -246,6 +252,8 @@ local function lineProps(add: Decor.AddFn, ctx: Ctx, line: WallLine, names: { st
 			local main = prop.build(add, facing(ctx, px, py, 0, line.nx, line.ny), rng)
 			if prop.container and main then
 				table.insert(containers, main)
+			elseif prop.hide and main then
+				table.insert(hides, main)
 			end
 			placed += 1
 			t += prop.w + rng:NextNumber(gapMin, gapMax)
@@ -253,7 +261,83 @@ local function lineProps(add: Decor.AddFn, ctx: Ctx, line: WallLine, names: { st
 			t += 1.5
 		end
 	end
-	return containers
+	return containers, hides
+end
+
+-- Boss odasının duvarlarına 3 şalter (kapı önlerine ve sütunlara denk gelmeden)
+local function buildLevers(add: Decor.AddFn, ctx: Ctx, r: Rect, occupied: { Rect }): { BuiltLever }
+	local rng = ctx.rng
+	local levers: { BuiltLever } = {}
+	local lines = innerWalls(r)
+	for i = #lines, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		lines[i], lines[j] = lines[j], lines[i]
+	end
+	local function place(line: WallLine): boolean
+		for _ = 1, 20 do
+			local t = rng:NextNumber(5, line.length - 5)
+			local rect = footprint(line, t, 3, 2)
+			if free(occupied, rect) then
+				table.insert(occupied, rect)
+				local px, py = line.x + line.tx * t, line.y + line.ty * t
+				local cf = facing(ctx, px, py, 0, line.nx, line.ny)
+				local plate = add(Vector3.new(1.6, 2.6, 0.3), cf * CFrame.new(0, 4.2, -0.15), rgb(60, 60, 62), Enum.Material.DiamondPlate, "LeverPlate")
+				add(Vector3.new(1.2, 0.5, 0.1), cf * CFrame.new(0, 5.15, -0.32), rgb(200, 170, 40), Enum.Material.SmoothPlastic, "LeverStripe")
+				local hinge = cf * CFrame.new(0, 3.9, -0.5)
+				local handle = add(Vector3.new(0.25, 1.5, 0.25), hinge * CFrame.Angles(math.rad(-20), 0, 0) * CFrame.new(0, 0.75, 0), rgb(150, 150, 155), Enum.Material.Metal, "LeverHandle")
+				handle.CanCollide = false
+				local knob = add(Vector3.new(0.5, 0.5, 0.5), handle.CFrame * CFrame.new(0, 0.8, 0), rgb(180, 30, 30), Enum.Material.SmoothPlastic, "LeverKnob")
+				knob.Shape = Enum.PartType.Ball
+				knob.CanCollide = false
+				knob.Anchored = false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = knob
+				weld.Parent = knob
+				local light = add(Vector3.new(0.4, 0.4, 0.15), cf * CFrame.new(0, 6, -0.3), rgb(255, 40, 30), Enum.Material.Neon, "LeverLight")
+				table.insert(levers, {
+					part = plate,
+					handle = handle,
+					light = light,
+					prompt = prompt(plate, "PullLever", 1.2, 7),
+					hinge = hinge,
+				})
+				return true
+			end
+		end
+		return false
+	end
+	-- Önce her şalter ayrı duvara, olmazsa herhangi bir duvara
+	for _, line in lines do
+		if #levers < 3 then
+			place(line)
+		end
+	end
+	local tries = 0
+	while #levers < 3 and tries < 12 do
+		tries += 1
+		place(lines[rng:NextInteger(1, #lines)])
+	end
+	return levers
+end
+
+-- Anahtar parçası (boss'tan düşen anahtar da bununla yapılır)
+function WingBuilder.makeKey(parent: Instance, cframe: CFrame): BuiltPickup
+	local key = Builder.part({
+		Name = "Key",
+		Size = Vector3.new(0.3, 0.15, 1.4),
+		CFrame = cframe,
+		Color = rgb(212, 175, 55),
+		Material = Enum.Material.Metal,
+		Parent = parent,
+	})
+	key.CanCollide = false
+	local glow = Instance.new("PointLight")
+	glow.Color = rgb(255, 210, 90)
+	glow.Range = 6
+	glow.Brightness = 0.8
+	glow.Parent = key
+	return { part = key, prompt = prompt(key, "Take", 0.4), room = 0 }
 end
 
 local function decorateRoom(add: Decor.AddFn, ctx: Ctx, room: MapLayout.Room, theme: Decor.Theme, wing: MapLayout.Wing, out: Pickups, built: Built)
@@ -269,21 +353,24 @@ local function decorateRoom(add: Decor.AddFn, ctx: Ctx, room: MapLayout.Room, th
 	local containers: { Part } = {}
 
 	if room.boss then
-		-- Boss odası: sütunlar, ortada masa. Boss kanadında anahtar masanın üstünde.
+		-- Boss odası: sütunlar, ortada kürsü.
+		local obstacles = {}
 		for _, fx in { 0.25, 0.75 } do
 			for _, fy in { 0.25, 0.75 } do
 				local px, py = r.x0 + (r.x1 - r.x0) * fx, r.y0 + (r.y1 - r.y0) * fy
 				local pillar: Rect = { x0 = px - 1.5, y0 = py - 1.5, x1 = px + 1.5, y1 = py + 1.5 }
 				if free(occupied, pillar) then
 					add(Vector3.new(3, H, 3), at(ctx, px, py, H / 2), rgb(80, 72, 70), Enum.Material.Concrete, "Pillar")
+					table.insert(obstacles, { x = px, y = py, r = 2.1 })
+					table.insert(occupied, pillar)
 				end
 			end
 		end
 		add(Vector3.new(4, 3.4, 4), at(ctx, cx, cy, 1.7), rgb(50, 45, 45), Enum.Material.Concrete, "Pedestal")
+		table.insert(obstacles, { x = cx, y = cy, r = 2.8 })
 		if wing.keyType == "boss" then
-			local key = add(Vector3.new(0.3, 0.15, 1.4), at(ctx, cx, cy, 3.5), rgb(212, 175, 55), Enum.Material.Metal, "Key")
-			key.CanCollide = false
-			built.key = { part = key, prompt = prompt(key, "Take", 0.4), room = room.id }
+			-- Anahtar boss'un boynunda; odadaki 3 şalter indirilince boss sersemler ve anahtar düşer
+			built.boss = { room = room, obstacles = obstacles, levers = buildLevers(add, ctx, r, occupied) }
 		end
 		return
 	end
@@ -310,8 +397,12 @@ local function decorateRoom(add: Decor.AddFn, ctx: Ctx, room: MapLayout.Room, th
 	-- Duvar boyunca eşyalar
 	local lines = innerWalls(r)
 	for _, line in lines do
-		for _, part in lineProps(add, ctx, line, theme.props, occupied, 3, 1, 4) do
+		local found, hides = lineProps(add, ctx, line, theme.props, occupied, 3, 1, 4)
+		for _, part in found do
 			table.insert(containers, part)
+		end
+		for _, part in hides do
+			table.insert(out.hides, { part = part, prompt = prompt(part, "Hide", 0, 6), room = room.id })
 		end
 	end
 
@@ -329,7 +420,7 @@ local function decorateRoom(add: Decor.AddFn, ctx: Ctx, room: MapLayout.Room, th
 	-- Anahtar odasında en az bir dolap olsun
 	if room.id == wing.keyRoom and #containers == 0 then
 		for _, line in lines do
-			for _, part in lineProps(add, ctx, line, { "fileCabinet", "nightstand" }, occupied, 1, 0, 0) do
+			for _, part in (lineProps(add, ctx, line, { "fileCabinet", "nightstand" }, occupied, 1, 0, 0)) do
 				table.insert(containers, part)
 			end
 			if #containers > 0 then
@@ -352,8 +443,33 @@ local function decorateRoom(add: Decor.AddFn, ctx: Ctx, room: MapLayout.Room, th
 	end
 end
 
+-- Yerde cam kırıkları: üstünden geçen çok ses çıkarır (yaratıklar duyar)
+local function buildGlass(add: Decor.AddFn, ctx: Ctx, x: number, y: number, built: Built)
+	local rng = ctx.rng
+	local first: Part? = nil
+	for _ = 1, rng:NextInteger(8, 12) do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = rng:NextNumber(0, 2.2)
+		local shard = add(
+			Vector3.new(rng:NextNumber(0.4, 1.1), 0.06, rng:NextNumber(0.3, 0.8)),
+			at(ctx, x + math.cos(a) * d, y + math.sin(a) * d, 0.08) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0),
+			rgb(185, 215, 225),
+			Enum.Material.Glass,
+			"Glass"
+		)
+		shard.Transparency = 0.25
+		shard.Reflectance = 0.25
+		shard.CanCollide = false
+		shard.CastShadow = false
+		first = first or shard
+	end
+	if first then
+		table.insert(built.glass, { x = x, y = y, r = 2.8, part = first })
+	end
+end
+
 -- Koridorlara birkaç eşya: duvar kenarında, kapıların ve düzeneklerin önünü kapatmadan
-local function decorateCorridors(add: Decor.AddFn, ctx: Ctx, wing: MapLayout.Wing, theme: Decor.Theme)
+local function decorateCorridors(add: Decor.AddFn, ctx: Ctx, wing: MapLayout.Wing, theme: Decor.Theme, built: Built)
 	local rng = ctx.rng
 	local occupied = doorZones(wing.doors)
 	for _, f in wing.fixtures do
@@ -366,7 +482,25 @@ local function decorateCorridors(add: Decor.AddFn, ctx: Ctx, wing: MapLayout.Win
 			-- uzun kenarlardan biri
 			local horizontal = (c.x1 - c.x0) > (c.y1 - c.y0)
 			local line = if horizontal then lines[rng:NextInteger(1, 2)] else lines[rng:NextInteger(3, 4)]
-			lineProps(add, ctx, line, theme.corridorProps, occupied, rng:NextInteger(1, 2), 6, 14)
+			local _, hides = lineProps(add, ctx, line, theme.corridorProps, occupied, rng:NextInteger(1, 2), 6, 14)
+			for _, part in hides do
+				table.insert(built.hides, { part = part, prompt = prompt(part, "Hide", 0, 6), room = 0 })
+			end
+		end
+	end
+	-- Cam kırıkları: bazı uzun koridorların ortasında, kapı önlerine denk gelmeden
+	local glassCount = 0
+	for _, c in wing.corridors do
+		local w, h = c.x1 - c.x0, c.y1 - c.y0
+		if math.max(w, h) > 20 and glassCount < 4 and rng:NextNumber() < 0.3 then
+			local gx = if w > h then rng:NextNumber(c.x0 + 5, c.x1 - 5) else (c.x0 + c.x1) / 2
+			local gy = if w > h then (c.y0 + c.y1) / 2 else rng:NextNumber(c.y0 + 5, c.y1 - 5)
+			local rect: Rect = { x0 = gx - 3, y0 = gy - 3, x1 = gx + 3, y1 = gy + 3 }
+			if free(occupied, rect) then
+				table.insert(occupied, rect)
+				glassCount += 1
+				buildGlass(add, ctx, gx, gy, built)
+			end
 		end
 	end
 end
@@ -446,7 +580,20 @@ end
 local function newBuilt(name: string): Built
 	local model = Instance.new("Model")
 	model.Name = name
-	return { model = model, doors = {}, containers = {}, fuses = {}, plans = {}, key = nil, fuseBox = nil, gate = nil, exit = nil }
+	return {
+		model = model,
+		doors = {},
+		containers = {},
+		hides = {},
+		glass = {},
+		boss = nil,
+		fuses = {},
+		plans = {},
+		key = nil,
+		fuseBox = nil,
+		gate = nil,
+		exit = nil,
+	}
 end
 
 -- Bir kanadı kurar. nextName: çıkış kapısının üstünde yazacak isim.
@@ -467,13 +614,13 @@ function WingBuilder.buildWing(ctx: Ctx, wing: MapLayout.Wing, nextName: string,
 	for _, door in wing.doors do
 		table.insert(built.doors, buildDoor(add, ctx, door, theme))
 	end
-	local pickups: Pickups = { containers = built.containers, fuses = built.fuses }
+	local pickups: Pickups = { containers = built.containers, fuses = built.fuses, hides = built.hides }
 	for _, room in wing.rooms do
 		if not room.sealed then
 			decorateRoom(add, ctx, room, theme, wing, pickups, built)
 		end
 	end
-	decorateCorridors(add, ctx, wing, theme)
+	decorateCorridors(add, ctx, wing, theme, built)
 	for _, f in wing.fixtures do
 		buildFixture(add, ctx, f, built)
 	end
