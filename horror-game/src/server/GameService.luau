@@ -1,156 +1,158 @@
--- Oyun akışı: lobide asansöre binenler için geri sayım, 13. kata iniş, oyun ve bitiş.
--- Durumlar: Lobby -> Starting -> Playing -> Ending -> Lobby
--- Not: Şimdilik tek sunucuda tek oyun var. Oyun sürerken gelenler lobide bekler.
+-- Oyun akışı: kurucu başlatınca asansör animasyonu, harita kurulumu, oyun ve bitiş.
+-- Aynı sunucuda birden fazla oda oynayabilir; her oyun kendi haritasını lobiden uzakta, ayrı bir yerde (slot) kurar.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Maps = require(Shared:WaitForChild("Maps"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent
-local Lobby = require(Server:WaitForChild("Lobby"))
+local PartyService = require(Server:WaitForChild("PartyService"))
 local PlayerService = require(Server:WaitForChild("PlayerService"))
+local ProgressService = require(Server:WaitForChild("ProgressService"))
 local RoomGenerator = require(Server:WaitForChild("RoomGenerator"))
+
+local SLOT_SPACING = 6000 -- oyunların haritaları arasındaki mesafe
+local ELEVATOR_CLOSE_TIME = 1.6 -- asansör kapıları kapanıp ekran sallanırken bekleme
+
+type Match = {
+	party: PartyService.Party,
+	slot: number,
+	order: number,
+	generator: RoomGenerator.RoomGenerator,
+	players: { Player }, -- oyuna başlayan herkes
+	alive: { [Player]: boolean },
+	ended: boolean,
+}
 
 local GameService = {}
 
-local state = "Lobby"
-local party: { [Player]: boolean } = {}
-local countdownEnds: number? = nil
+local matches: { Match } = {}
+local usedSlots: { [number]: boolean } = {}
 
-local function partySize(): number
+local function freeSlot(): number
+	local slot = 1
+	while usedSlots[slot] do
+		slot += 1
+	end
+	usedSlots[slot] = true
+	return slot
+end
+
+local function aliveCount(match: Match): number
 	local count = 0
-	for _ in party do
+	for _ in match.alive do
 		count += 1
 	end
 	return count
 end
 
-local function notifyParty(key: string)
-	for player in party do
-		Remotes.get("Notify"):FireClient(player, key)
-	end
-end
-
-local function endGame(won: boolean)
-	if state ~= "Playing" then
+local function finish(match: Match, won: boolean)
+	if match.ended then
 		return
 	end
-	state = "Ending"
-	notifyParty(if won then "ReachedEnd" else "AllDead")
-	task.wait(if won then 12 else 3)
-	for player in party do
+	match.ended = true
+	for _, player in match.players do
+		if player.Parent then
+			Remotes.get("Notify"):FireClient(player, if won then "ReachedEnd" else "AllDead")
+		end
+	end
+	if won then
+		for _, player in match.players do
+			if player.Parent then
+				ProgressService.completeMap(player, match.order)
+			end
+		end
+	end
+
+	task.wait(if won then 10 else 3)
+	for player in match.alive do
 		player:SetAttribute("InGame", false)
 		if player.Parent then
 			player:LoadCharacter()
+			if won then
+				Remotes.get("Notify"):FireClient(player, "MapCompleted")
+			end
 		end
 	end
-	party = {}
-	RoomGenerator.clear()
-	state = "Lobby"
+	match.alive = {}
+	match.generator:destroy()
+	usedSlots[match.slot] = nil
+	local index = table.find(matches, match)
+	if index then
+		table.remove(matches, index)
+	end
+	PartyService.reopen(match.party)
 end
 
-local function leaveParty(player: Player)
-	if not party[player] then
+local function playerLeft(player: Player)
+	for _, match in matches do
+		if match.alive[player] then
+			match.alive[player] = nil
+			player:SetAttribute("InGame", false)
+			if aliveCount(match) == 0 then
+				task.spawn(finish, match, false)
+			end
+		end
+	end
+end
+
+local function start(party: PartyService.Party)
+	local info = Maps.get(party.mapId)
+	local difficulty = Maps.difficulty(party.difficulty)
+	if not info or not difficulty then
+		PartyService.reopen(party)
 		return
 	end
-	party[player] = nil
-	player:SetAttribute("InGame", false)
-	if state == "Playing" and partySize() == 0 then
-		task.spawn(endGame, false)
-	end
-end
 
-local function startGame(players: { Player })
-	state = "Starting"
-	countdownEnds = nil
-	party = {}
-	for i, player in players do
-		if i > Config.MaxPlayers then
-			break
-		end
-		party[player] = true
-		player:SetAttribute("InGame", true)
-		PlayerService.resetForGame(player)
-	end
-
-	Lobby.setDoors(false)
-	Lobby.setBoard("▼ 13")
-	for player in party do
+	local players = table.clone(party.members)
+	for _, player in players do
 		Remotes.get("Elevator"):FireClient(player)
 	end
-	task.wait(1.3) -- ekran kararana kadar bekle
+	task.wait(ELEVATOR_CLOSE_TIME)
 
-	local spawn = RoomGenerator.start()
-	local i = 0
-	for player in party do
+	local slot = freeSlot()
+	local generator = RoomGenerator.new(CFrame.new(slot * SLOT_SPACING, 0, 0), `Game{slot}`)
+	local match: Match = {
+		party = party,
+		slot = slot,
+		order = info.order,
+		generator = generator,
+		players = players,
+		alive = {},
+		ended = false,
+	}
+	table.insert(matches, match)
+	generator.onDoorOpened = function(number: number, _player: Player)
+		if number >= Config.RoomCount then
+			finish(match, true)
+		end
+	end
+
+	local spawn = generator:start()
+	for i, player in players do
 		local character = player.Character
-		if character then
-			character:PivotTo(spawn * CFrame.new((i - 1.5) * 2.5, 0, 0))
-		end
-		i += 1
-	end
-
-	task.wait(1.5)
-	Lobby.setDoors(true)
-	state = "Playing"
-	if partySize() == 0 then
-		task.spawn(endGame, false)
-	end
-end
-
-local function lobbyTick()
-	local inside = Lobby.playersInElevator()
-	if #inside == 0 then
-		countdownEnds = nil
-		Lobby.setBoard(if state == "Lobby" then "ASANSÖRE BİN\nENTER THE ELEVATOR" else "OYUN SÜRÜYOR\nGAME IN PROGRESS")
-		return
-	end
-	if state ~= "Lobby" then
-		Lobby.setBoard("OYUN SÜRÜYOR\nGAME IN PROGRESS")
-		return
-	end
-
-	local now = os.clock()
-	local deadline = countdownEnds or (now + Config.LobbyCountdown)
-	local waiting = 0
-	for _, player in Players:GetPlayers() do
-		if not player:GetAttribute("InGame") then
-			waiting += 1
+		if player.Parent and character then
+			match.alive[player] = true
+			player:SetAttribute("InGame", true)
+			PlayerService.resetForGame(player, difficulty.maxHealth)
+			character:PivotTo(spawn * CFrame.new((i - 2.5) * 2.5, 0, 0))
 		end
 	end
-	if #inside >= math.min(waiting, Config.MaxPlayers) then
-		deadline = math.min(deadline, now + Config.LobbyCountdownFull)
-	end
-	countdownEnds = deadline
 
-	local remaining = math.max(0, math.ceil(deadline - now))
-	Lobby.setBoard(`{math.min(#inside, Config.MaxPlayers)}/{Config.MaxPlayers}   {remaining}`)
-	if remaining <= 0 then
-		task.spawn(startGame, inside)
+	party.state = "InGame"
+	PartyService.broadcast(party)
+	if aliveCount(match) == 0 then
+		task.spawn(finish, match, false)
 	end
 end
 
 function GameService.init()
-	PlayerService.onDied = leaveParty
-	Players.PlayerRemoving:Connect(leaveParty)
-
-	RoomGenerator.onDoorOpened = function(number: number, _player: Player)
-		if number >= Config.RoomCount and state == "Playing" then
-			endGame(true)
-		end
-	end
-
-	Lobby.setDoors(true)
-	task.spawn(function()
-		while true do
-			if state == "Lobby" or state == "Playing" then
-				lobbyTick()
-			end
-			task.wait(0.5)
-		end
-	end)
+	PartyService.onStart = start
+	PlayerService.onDied = playerLeft
+	Players.PlayerRemoving:Connect(playerLeft)
 end
 
 return GameService

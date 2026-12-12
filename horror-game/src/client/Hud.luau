@@ -49,9 +49,10 @@ local function bar(parent: Instance, title: string, y: number, color: Color3): F
 	return fill
 end
 
-local function hearts(health: number): string
-	local filled = math.clamp(math.ceil(health), 0, Config.MaxHealth)
-	return string.rep("♥", filled) .. string.rep("·", Config.MaxHealth - filled)
+local function hearts(player: Player, health: number): string
+	local max = player:GetAttribute("MaxHealth") or Config.MaxHealth
+	local filled = math.clamp(math.ceil(health), 0, max)
+	return string.rep("♥", filled) .. string.rep("·", max - filled)
 end
 
 function Hud.init()
@@ -102,7 +103,9 @@ function Hud.init()
 	RunService.RenderStepped:Connect(function()
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local health = if humanoid then humanoid.Health else 0
+		local maxHealth = player:GetAttribute("MaxHealth") or Config.MaxHealth
 		for i, heart in heartRow do
+			heart.Visible = i <= maxHealth
 			heart.TextColor3 = if health >= i - 0.01 then HEART_ON else HEART_OFF
 		end
 		staminaFill.Size = UDim2.fromScale(Controls.stamina / Config.StaminaMax, 1)
@@ -125,7 +128,7 @@ function Hud.init()
 						rows[other] = row
 					end
 					local h = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
-					row.Text = `{other.DisplayName}  {hearts(if h then h.Health else 0)}`
+					row.Text = `{other.DisplayName}  {hearts(other, if h then h.Health else 0)}`
 				end
 			end
 			for other, row in rows do

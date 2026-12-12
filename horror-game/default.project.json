@@ -26,6 +26,9 @@
         "$className": "StarterPlayerScripts",
         "Client": {
           "$path": "src/client"
+        },
+        "RbxCharacterSounds": {
+          "$path": "src/disable/RbxCharacterSounds.client.luau"
         }
       },
       "$properties": {

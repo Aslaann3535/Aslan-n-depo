@@ -1,4 +1,4 @@
--- Sunucu girişi: şablondan kalan zemini temizler, RemoteEvent'leri kurar, lobiyi ve oyun akışını başlatır.
+-- Sunucu girişi: şablondan kalan zemini temizler, RemoteEvent'leri kurar, lobiyi, oda sistemini ve oyun akışını başlatır.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -8,9 +8,11 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Server = script.Parent
 local GameService = require(Server:WaitForChild("GameService"))
 local Lobby = require(Server:WaitForChild("Lobby"))
+local PartyService = require(Server:WaitForChild("PartyService"))
 local PlayerService = require(Server:WaitForChild("PlayerService"))
+local ProgressService = require(Server:WaitForChild("ProgressService"))
 
--- Baseplate şablonunun zemini ve doğma noktası odaların içine denk gelir; oyun açılınca kaldırılır.
+-- Baseplate şablonunun zemini ve doğma noktası oyunda işe yaramaz; oyun açılınca kaldırılır.
 for _, name in { "Baseplate", "SpawnLocation" } do
 	local leftover = workspace:FindFirstChild(name)
 	if leftover then
@@ -20,6 +22,8 @@ end
 
 Remotes.init()
 Lobby.build()
+ProgressService.init()
+PartyService.init()
 GameService.init()
 PlayerService.init()
 

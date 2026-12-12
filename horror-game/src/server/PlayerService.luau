@@ -30,6 +30,7 @@ local function setupCharacter(player: Player, character: Model)
 	humanoid.MaxHealth = Config.MaxHealth
 	humanoid.Health = Config.MaxHealth
 	humanoid.WalkSpeed = Config.WalkSpeed
+	player:SetAttribute("MaxHealth", Config.MaxHealth)
 
 	local head = character:WaitForChild("Head")
 	local light = Instance.new("SpotLight")
@@ -68,14 +69,16 @@ local function onPlayerAdded(player: Player)
 	player:LoadCharacter()
 end
 
--- Yeni oyuna başlarken: pili doldur, feneri kapat, canı fulle.
-function PlayerService.resetForGame(player: Player)
+-- Yeni oyuna başlarken: pili doldur, feneri kapat, canı zorluğa göre ayarla (Kabus'ta 1).
+function PlayerService.resetForGame(player: Player, maxHealth: number)
 	player:SetAttribute("Battery", Config.BatteryMax)
 	player:SetAttribute("FlashlightOn", false)
+	player:SetAttribute("MaxHealth", maxHealth)
 	syncLight(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.Health = humanoid.MaxHealth
+		humanoid.MaxHealth = maxHealth
+		humanoid.Health = maxHealth
 	end
 end
 

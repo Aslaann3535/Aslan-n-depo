@@ -1,51 +1,63 @@
 # Ward 13 – Tasarım Planı
 
 **Oyunun adı: Ward 13** (alternatif: The Last Hospital)
-Roblox için co-op korku oyunu. Odadan odaya ilerlenir, her 10. odada bir boss vardır.
+Roblox için 2-4 kişilik co-op korku oyunu. Lobide oda kurulur, harita ve zorluk seçilir; her harita rastgele oluşan dev bir açık alandır.
 
 ## 1. Hikâye
 - **Başlangıç:** Oyuncular hastanenin gizli 13. koğuşunda deneylerin kurbanı olan hastalardır. Uyanıp kaçmaya çalışırlar.
-- **Lobi:** Sedyeler ve asansör. Oyuncular asansörle 13. kata inerek oyuna başlar.
-- **Son (50. oda):** Deneyleri yapan baş doktor bulunur ve sır ortaya çıkar. Bu son, 100 odalık devama kapı açar.
-- **Anlatım:** Odalardaki notlar/hasta dosyaları, eski ses kayıtları (teyp) ve duvar yazıları. Ara sahne yok.
+- **Son:** Deneyleri yapan baş doktorun sırrı haritalar boyunca açığa çıkar.
+- **Anlatım:** Haritalardaki notlar/hasta dosyaları, eski ses kayıtları (teyp) ve duvar yazıları. Ara sahne yok.
 
-## 2. Odalar ve harita
-| Konu | Karar |
-|---|---|
-| Uzunluk | Önce 50 oda, sonra güncellemeyle 100 oda |
-| Dizilim | Rastgele (her oyunda farklı oda sırası) |
-| Kapılar | Numaralı kapılar (001, 002, ...) |
-| Oda türleri | Koridor + hasta odaları, ameliyathane/morg, laboratuvar, bodrum/kazan dairesi |
-| Bulmaca miktarı | Orta (bazı odalarda) |
-| Bulmaca türleri | Sigorta/elektrik, iki kişilik (biri kolu tutar, öteki geçer), doğru hasta dosyasını bulma |
+## 2. Lobi ve oda sistemi
+- **Lobi:** Hastane giriş salonu. Oyuncular dolaşabilir, ekranda **OYNA** menüsü vardır.
+- **OYNA menüsü:** Harita seçilir, haritanın içinden zorluk seçilir (Normal / Zor / Kabus), **ODA KUR**'a basılır.
+- **Oda:** Kurucu, aynı lobideki oyunculardan seçip davet eder. Davet edilen kabul ederse odaya girer (en fazla 4 kişi).
+- **Başlatma:** Herkes **Hazır**'a basınca kurucu **BAŞLAT**'a basar.
+- **Asansör animasyonu:** Lobide yürünen asansör yoktur. Oyun başlarken ekranda asansör kapıları kapanır, metal çarpma sesi gelir, ekran sallanır, sonra oyuncular haritada uyanır.
 
-## 3. Yaratıklar
+## 3. Haritalar
+Haritalar **sırayla** açılır: bir haritayı bitiren, sonrakini açar. Odadaki herkesin seçilen haritayı açmış olması gerekir.
+
+| Sıra | Harita | Kısaca |
+|---|---|---|
+| 1 | Terk edilmiş hastane | Hasta koğuşu, morg, laboratuvar, bodrum, başhekimlik |
+| 2 | Akıl hastanesi | Hücreler, tedavi odaları, avlu; daha karanlık, labirent gibi |
+| 3 | Yeraltı deney tesisi | 13. koğuşun asıl sırrı; laboratuvarlar, kafesler, soğutma odaları |
+| 4 | Hastanenin çatısı/kulesi | Son harita: fırtınada çatı ve kule, kaçış |
+
+- **Zorluk:** Bütün haritalar zor. Her haritada ayrıca Normal / Zor / Kabus seçilir. Kabus'ta tek vuruşta ölüm, daha az eşya, daha hızlı yaratıklar.
+- **Yapı:** Her harita tek dev bir açık alandır. 5 **kanat**tan (bölümden) oluşur; her kanadın kilidi bir önceki kanatta bulunan anahtar/kartla açılır.
+- **Bosslar:** Her kanatta bir boss vardır.
+- **Rastgele:** Koridorlar, odalar, anahtar ve eşya yerleri her oyunda farklıdır.
+- **Büyüklük:** Büyük (yaklaşık 30-45 dakika). Kapıları ve anahtarları bulmak zor olmalı; çok sayıda sahte kapı ve oda.
+- **Yapım:** Harita kodla oluşturulur (oyuncunun bilgisayarına Blender gerekmez). Detaylı 3D modeller (yatak, yaratık vb.) ayrıca hazırlanıp Studio'ya eklenir.
+
+## 4. Yaratıklar
 - **Tarz:** Ürkütücü ama kansız (tüm yaşlara uygun)
 - **Tema:** Deney geçirmiş, bozulmuş hastalar
 
-### Bosslar (her 10. oda)
-Her boss farklı bir sahne ister: kimi kovalar, kimi saklambaç oynatır.
-| Oda | Boss | Vücut tipi |
-|---|---|---|
-| 10 | (isim yok) | Çok uzun ve ince: tavana değer, uzun kolları var, yavaş ama uzaktan yakalar |
-| 20 | (isim yok) | Obez ve dev: yavaş ama duvarları kırarak gelir |
-| 30 | (isim yok) | Sürünen/örümcek: dört ayak üstünde çok hızlı, duvarlarda gezer |
-| 40 | (isim yok) | Çok kafalı: birbirine yapışmış birkaç hasta, farklı yönlere bakar |
-| 50 | Baş doktor | Kendine de deney yapmış son boss |
+### Bosslar
+Her boss farklı oynanır: kimi kovalar, kimi saklambaç oynatır. Vücut tipleri:
+- Çok uzun ve ince: tavana değer, uzun kolları var, yavaş ama uzaktan yakalar
+- Obez ve dev: yavaş ama duvarları kırarak gelir
+- Sürünen/örümcek: dört ayak üstünde çok hızlı, duvarlarda gezer
+- Çok kafalı: birbirine yapışmış birkaç hasta, farklı yönlere bakar
+- Baş doktor: kendine de deney yapmış son boss
 
-> Sıralama ve isimler henüz kesin değil.
+> Hangi boss'un hangi haritada ve kanatta olacağı henüz kesin değil.
 
-### Küçük tehlikeler (odalarda rastgele çıkar)
+### Küçük tehlikeler (haritada rastgele çıkar)
 - **Işık söndüren:** Işıklar titreyip söner, karanlıkta bir şey yaklaşır, saklanman gerekir
 - **Tavan sürüngüsü:** Tavanda gezer, altından geçerken yukarı bakmazsan saldırır
 - **Bakarsan saldırır:** Ona bakarsan canın azalır, başını çevirmen gerekir
 - **Sahte kapı:** Kapı gibi görünen bir yaratık; yanlış kapıyı açarsan hasar alırsın
 
-## 4. Oyuncu ve mekanikler
+## 5. Oyuncu ve mekanikler
 - **Co-op:** 2-4 kişi
-- **Can:** 3 vuruş
+- **Can:** 3 vuruş (Kabus'ta 1)
 - **Co-op'ta ölüm:** Canı biten oyuncu yere düşer, arkadaşı birkaç saniye içinde gelip kaldırırsa devam eder. *(Varsayım: kaldırılmazsa izleyici olur.)*
 - **Mekanikler:** Fener + pil, saklanma (dolap, yatak altı), anahtar/eşya toplama, koşma + stamina
+- **Bulmacalar:** Sigorta/elektrik, iki kişilik (biri kolu tutar, öteki geçer), doğru hasta dosyasını bulma
 - **Envanter:** 6 slot
 - **Eşyalar:**
   - İlaç/sargı: 1 can doldurur
@@ -53,36 +65,45 @@ Her boss farklı bir sahne ister: kimi kovalar, kimi saklambaç oynatır.
   - Kilit maymuncuğu: anahtarsız kapı açar
   - İşaret fişeği: yaratığı kısa süre kör eder
 
-## 5. İlerleme ve ekonomi
-- **Para:** Odalarda (çekmece, dolap) bulunur. Oyun sonunda kaç odaya gelindiğine göre de verilir.
-- **Harcama:** Lobide oyun öncesi eşya, kozmetik (fener rengi, kıyafet), bazı odalarda çıkan gizemli satıcı
-- **Zorluk:** Normal + Zor (zor modda daha az eşya, daha hızlı yaratıklar)
-- **Kayıt:** Yok. Her oyun 1. odadan başlar.
+## 6. İlerleme ve ekonomi
+- **Para:** Haritada (çekmece, dolap) bulunur. Oyun sonunda ne kadar ilerlendiğine göre de verilir.
+- **Harcama:** Lobide oyun öncesi eşya, kozmetik (fener rengi, kıyafet), haritada çıkan gizemli satıcı
+- **Kayıt:** Oyun ortasında kayıt yok. Açılan haritalar ve para kaydedilir.
 
-## 6. Görsellik, ses ve arayüz
+## 7. Görsellik, ses ve arayüz
 - **Grafik:** Gerçekçi karanlık (sis, gölgeler). Telefonda akıcı çalışması için bir grafik kalitesi ayarı eklenecek.
 - **Kamera:** 1. ve 3. şahıs, oyuncu seçer
 - **Cihazlar:** Bilgisayar, telefon/tablet, konsol/gamepad
-- **Ses:** Her yaratığın kendine has sesi, ortam sesleri, boss müziği, proximity sesli sohbet
+- **Ses:** Yapay zekâyla üretilen kendi seslerimiz. Roblox'un varsayılan adım sesi kapalı. Her yaratığın kendine has sesi, ortam sesleri, boss müziği, proximity sesli sohbet.
 - **Dil:** Türkçe + İngilizce (oyuncunun diline göre otomatik)
 - **HUD:** Can + stamina, pil göstergesi, takım arkadaşları (isim ve can)
+- **E göstergesi:** Kendi tasarımımız, sade ve karanlık, yuvarlak. Basılı tutulan işlerde etrafındaki halka dolar. (Örnekler: `docs/e-gostergesi-ornekler.png`, seçilen: 1 · Yuvarlak)
 
-## 7. Sosyal özellikler
+## 8. Sosyal özellikler
 - Başarımlar/rozetler
 - Liderlik tablosu
 - Ölüm ekranında ipucu (seni öldüren yaratıktan nasıl kaçılacağı)
 - Yaratık ansiklopedisi (karşılaşılan yaratıklar açılır)
 
-## 8. Para kazanma (sonraki aşama)
+## 9. Para kazanma (sonraki aşama)
 - Önce oyunu bitireceğiz, para sistemleri sonra eklenecek
 - Robux ile satılacaklar: kozmetik paketler, yeniden doğma (tek seferlik), VIP gamepass, oyun içi para paketi
 
-## 9. Teknik
+## 10. Teknik
 - Kodların hepsini Claude yazar (Luau)
 - Kodlar Studio'ya **Rojo** ile aktarılır
-- Harita ve modeller **Blender**'da yapılır, Roblox'a import edilir
-- Odalar hazır şablonlardan kodla rastgele dizilir
+- Harita kodla oluşturulur; detaylı modeller ayrıca hazırlanır
+- Şimdilik lobi ve oyunlar aynı sunucuda çalışır (Studio'da test edilebilsin diye). Her oyun kendi haritasını lobiden uzakta kurar. Oyun yayınlanınca lobi ve oyun ayrı yerlere (place) taşınabilir.
+
+## Yol haritası
+1. **Lobi, OYNA menüsü, oda sistemi, asansör animasyonu, yuvarlak E göstergesi** (sıradaki iş)
+2. Açık harita üretici: kanatlar, koridorlar, odalar, sahte kapılar, anahtarlar (ilk harita: Terk edilmiş hastane)
+3. Yaratıklar ve küçük tehlikeler
+4. Eşyalar, envanter, saklanma, bulmacalar
+5. Sesler (yapay zekâyla üretilecek)
+6. Diğer 3 harita
+7. Para, dükkân, başarımlar
 
 ## Açık konular
-- Bossların isimleri ve detaylı davranışları
-- Odalara özgü bulmaca detayları
+- Bossların hangi harita ve kanatta olacağı, isimleri ve detaylı davranışları
+- Kanatlara özgü bulmaca detayları

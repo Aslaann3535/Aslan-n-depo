@@ -1,17 +1,13 @@
 -- Ward 13 ortak ayarları: hem sunucu hem istemci okur.
 local Config = {
 	GameName = "Ward 13",
-	Version = "0.1.0",
+	Version = "0.2.0",
 
 	-- Oyuncular
 	MaxPlayers = 4,
 	MaxHealth = 3,
 	RespawnTime = 5,
 	InventorySlots = 6,
-
-	-- Lobi ve asansör
-	LobbyCountdown = 15, -- asansörde biri varken bekleme süresi (saniye)
-	LobbyCountdownFull = 5, -- herkes asansördeyse kalan süre buna iner
 
 	-- Odalar
 	RoomCount = 50,
@@ -32,6 +28,14 @@ local Config = {
 	-- Fener
 	BatteryMax = 100,
 	BatteryDrain = 0.8, -- fener açıkken saniyede azalan (yaklaşık 2 dakika)
+
+	-- Sesler: Roblox'a yüklenen seslerin kimlikleri ("rbxassetid://..."). Boş olan ses çalınmaz.
+	Sounds = {
+		ElevatorClang = "",
+		ElevatorRumble = "",
+		DoorOpen = "",
+		PromptPress = "",
+	},
 }
 
 return Config

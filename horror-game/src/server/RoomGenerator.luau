@@ -1,4 +1,6 @@
--- Rastgele oda dizisi. Her oda bir öncekinin çıkış kapısına eklenir; çıkış önde, solda ya da sağda olabilir.
+-- Rastgele oda dizisi (geçici harita: açık harita üretici gelene kadar). Her oyunun kendi üreticisi vardır:
+-- RoomGenerator.new(origin) ile kurulur, odalar origin'den başlar. Böylece aynı sunucuda birden fazla oyun çalışabilir.
+-- Her oda bir öncekinin çıkış kapısına eklenir; çıkış önde, solda ya da sağda olabilir.
 -- Kurallar: yeni oda hâlâ duran son odaların alanına taşmaz. Yol mümkünse geri (+Z) dönmez.
 -- Yer bulunamazsa önce başka bir oda türü, sonra dar bir koridor denenir.
 -- Bir kapı açılınca bir sonraki oda önceden kurulur, RoomsBehind'dan eski odalar silinir.
@@ -29,18 +31,26 @@ type RoomData = {
 	nextSpec: Spec?,
 }
 
-local RoomGenerator = {}
-
-RoomGenerator.Origin = CFrame.new(0, 0, 0)
--- Bir kapı açılınca çağrılır: (kapının açtığı oda numarası, açan oyuncu)
-RoomGenerator.onDoorOpened = nil :: ((number, Player) -> ())?
-
-local rng = Random.new()
-local folder: Folder? = nil
-local rooms: { [number]: RoomData } = {}
-local boxes: { Box } = {}
-local heading = 0 -- 0: -Z, 1: sola dönmüş (-X), -1: sağa dönmüş (+X)
+local WALL_T = 1
 local RECENT = Config.RoomsBehind + 3 -- çakışma kontrolünde bakılan son oda sayısı (eskiler zaten silinir)
+
+local RoomGenerator = {}
+RoomGenerator.__index = RoomGenerator
+
+export type RoomGenerator = typeof(setmetatable(
+	{} :: {
+		origin: CFrame,
+		folder: Folder,
+		rng: Random,
+		rooms: { [number]: RoomData },
+		boxes: { Box },
+		heading: number, -- 0: -Z, 1: sola dönmüş (-X), -1: sağa dönmüş (+X)
+		destroyed: boolean,
+		-- Bir kapı açılınca çağrılır: (kapının açtığı oda numarası, açan oyuncu)
+		onDoorOpened: ((number, Player) -> ())?,
+	},
+	RoomGenerator
+))
 
 local function worldBox(cf: CFrame, size: Vector3): Box
 	local half = size / 2
@@ -60,10 +70,40 @@ local function boxFor(origin: CFrame, spec: Spec): Box
 	)
 end
 
-local function overlapsRecent(candidate: Box): boolean
+local function insideBox(box: Box, position: Vector3): boolean
+	return position.X > box.min.X
+		and position.X < box.max.X
+		and position.Z > box.min.Z
+		and position.Z < box.max.Z
+		and position.Y > box.min.Y - 2
+		and position.Y < box.max.Y + 2
+end
+
+-- Yeni oda, önceki odanın çıkış duvarının hemen arkasından başlar; iki duvar üst üste binip titremesin diye.
+local function nextOrigin(exitCFrame: CFrame): CFrame
+	return exitCFrame * CFrame.new(0, 0, -WALL_T)
+end
+
+function RoomGenerator.new(origin: CFrame, name: string): RoomGenerator
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = workspace
+	return setmetatable({
+		origin = origin,
+		folder = folder,
+		rng = Random.new(),
+		rooms = {},
+		boxes = {},
+		heading = 0,
+		destroyed = false,
+		onDoorOpened = nil,
+	}, RoomGenerator)
+end
+
+function RoomGenerator.overlapsRecent(self: RoomGenerator, candidate: Box): boolean
 	local margin = 0.6 -- duvarı ortak olan komşu odalar çakışma sayılmaz
-	for i = math.max(1, #boxes - RECENT + 1), #boxes do
-		local other = boxes[i]
+	for i = math.max(1, #self.boxes - RECENT + 1), #self.boxes do
+		local other = self.boxes[i]
 		if
 			candidate.min.X < other.max.X - margin
 			and candidate.max.X > other.min.X + margin
@@ -76,15 +116,15 @@ local function overlapsRecent(candidate: Box): boolean
 	return false
 end
 
-local function makeSpec(index: number, previousKind: string?, force: string?): Spec
-	local kind = Templates.pick(index, previousKind, rng, force)
+function RoomGenerator.makeSpec(self: RoomGenerator, index: number, previousKind: string?, force: string?): Spec
+	local kind = Templates.pick(index, previousKind, self.rng, force)
 	local template = Templates[kind]
-	local width, length = template.size(rng)
+	local width, length = template.size(self.rng)
 	return { index = index, kind = kind, width = width, length = length, height = template.height }
 end
 
-local function exitOrder(): { string }
-	local roll = rng:NextNumber()
+function RoomGenerator.exitOrder(self: RoomGenerator): { string }
+	local roll = self.rng:NextNumber()
 	if roll < 0.5 then
 		return { "front", "left", "right" }
 	elseif roll < 0.75 then
@@ -94,18 +134,21 @@ local function exitOrder(): { string }
 end
 
 -- Bu odanın çıkış yönünü ve sıradaki odayı birlikte seçer.
-local function planNext(origin: CFrame, spec: Spec): (string, Spec)
-	local nextSpec = makeSpec(spec.index + 1, spec.kind)
+function RoomGenerator.planNext(self: RoomGenerator, origin: CFrame, spec: Spec): (string, Spec)
+	local nextSpec = self:makeSpec(spec.index + 1, spec.kind)
 	for attempt = 1, 8 do
 		if attempt > 1 then
-			nextSpec = makeSpec(spec.index + 1, spec.kind, if attempt >= 5 then "corridor" else nil)
+			nextSpec = self:makeSpec(spec.index + 1, spec.kind, if attempt >= 5 then "corridor" else nil)
 		end
 		local relax = attempt >= 7 -- son çare: geri dönmeye de izin ver
-		for _, side in exitOrder() do
-			local allowed = relax or side == "front" or (side == "left" and heading < 1) or (side == "right" and heading > -1)
+		for _, side in self:exitOrder() do
+			local allowed = relax
+				or side == "front"
+				or (side == "left" and self.heading < 1)
+				or (side == "right" and self.heading > -1)
 			if allowed then
 				local exit = Builder.exitCFrame(origin, spec.width, spec.length, side) :: CFrame
-				if not overlapsRecent(boxFor(exit, nextSpec)) then
+				if not self:overlapsRecent(boxFor(nextOrigin(exit), nextSpec)) then
 					return side, nextSpec
 				end
 			end
@@ -114,13 +157,13 @@ local function planNext(origin: CFrame, spec: Spec): (string, Spec)
 	return "front", nextSpec
 end
 
-local function lampMode(kind: string): string
+function RoomGenerator.lampMode(self: RoomGenerator, kind: string): string
 	if kind == "boss" then
 		return "red"
 	elseif kind == "start" or kind == "finale" then
 		return "on"
 	end
-	local roll = rng:NextNumber()
+	local roll = self.rng:NextNumber()
 	if roll < 0.15 then
 		return "off"
 	elseif roll < 0.35 then
@@ -129,8 +172,8 @@ local function lampMode(kind: string): string
 	return "on"
 end
 
-local function openDoor(panel: BasePart, prompt: ProximityPrompt, exitCFrame: CFrame, number: number, player: Player)
-	if panel:GetAttribute("Open") then
+function RoomGenerator.openDoor(self: RoomGenerator, panel: BasePart, prompt: ProximityPrompt, exitCFrame: CFrame, number: number, player: Player)
+	if panel:GetAttribute("Open") or self.destroyed then
 		return
 	end
 	panel:SetAttribute("Open", true)
@@ -142,7 +185,9 @@ local function openDoor(panel: BasePart, prompt: ProximityPrompt, exitCFrame: CF
 	local offset = hinge:ToObjectSpace(panel.CFrame)
 	local angle = Instance.new("NumberValue")
 	angle.Changed:Connect(function(value)
-		panel.CFrame = hinge * CFrame.Angles(0, math.rad(value), 0) * offset
+		if panel.Parent then
+			panel.CFrame = hinge * CFrame.Angles(0, math.rad(value), 0) * offset
+		end
 	end)
 	local tween = TweenService:Create(angle, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = 100 })
 	tween.Completed:Once(function()
@@ -150,14 +195,14 @@ local function openDoor(panel: BasePart, prompt: ProximityPrompt, exitCFrame: CF
 	end)
 	tween:Play()
 
-	RoomGenerator.advance(number)
-	local callback = RoomGenerator.onDoorOpened
+	self:advance(number)
+	local callback = self.onDoorOpened
 	if callback then
 		task.spawn(callback, number, player)
 	end
 end
 
-local function makeDoor(model: Model, exitCFrame: CFrame, number: number)
+function RoomGenerator.makeDoor(self: RoomGenerator, model: Model, exitCFrame: CFrame, number: number)
 	local dw, dh = Config.DoorWidth, Config.DoorHeight
 	local panel = Builder.part({
 		Name = "DoorPanel",
@@ -178,6 +223,7 @@ local function makeDoor(model: Model, exitCFrame: CFrame, number: number)
 	Builder.label(sign, Enum.NormalId.Back, string.format("%03d", number))
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.ActionText = "Open"
 	prompt.ObjectText = ""
 	prompt.HoldDuration = 0
@@ -186,31 +232,31 @@ local function makeDoor(model: Model, exitCFrame: CFrame, number: number)
 	prompt:SetAttribute("TextKey", "OpenDoor")
 	prompt.Parent = panel
 	prompt.Triggered:Connect(function(player)
-		openDoor(panel, prompt, exitCFrame, number, player)
+		self:openDoor(panel, prompt, exitCFrame, number, player)
 	end)
 end
 
-local function buildRoom(spec: Spec, origin: CFrame)
+function RoomGenerator.buildRoom(self: RoomGenerator, spec: Spec, origin: CFrame)
 	local box = boxFor(origin, spec)
-	table.insert(boxes, box)
+	table.insert(self.boxes, box)
 
 	local nextSpec: Spec? = nil
 	local exitSide: string? = nil
 	if spec.index < Config.RoomCount then
-		exitSide, nextSpec = planNext(origin, spec)
+		exitSide, nextSpec = self:planNext(origin, spec)
 		if exitSide == "left" then
-			heading += 1
+			self.heading += 1
 		elseif exitSide == "right" then
-			heading -= 1
+			self.heading -= 1
 		end
 	end
 
 	local template = Templates[spec.kind]
 	local room = Builder.newRoom(string.format("Room%03d", spec.index), origin, spec.width, spec.length, spec.height, template.palette)
 	room:shell(spec.index > 0, exitSide)
-	template.decorate(room, rng, exitSide)
+	template.decorate(room, self.rng, exitSide)
 
-	local mode = lampMode(spec.kind)
+	local mode = self:lampMode(spec.kind)
 	local lampCount = math.max(1, math.floor(spec.length / 14))
 	for i = 1, lampCount do
 		room:lamp(Vector3.new(0, spec.height - 0.15, -spec.length * (i - 0.5) / lampCount), mode)
@@ -218,13 +264,13 @@ local function buildRoom(spec: Spec, origin: CFrame)
 
 	local exitCFrame = Builder.exitCFrame(origin, spec.width, spec.length, exitSide)
 	if exitCFrame then
-		makeDoor(room.model, exitCFrame, spec.index + 1)
+		self:makeDoor(room.model, exitCFrame, spec.index + 1)
 	end
 
 	room.model:SetAttribute("RoomIndex", spec.index)
 	room.model:SetAttribute("Kind", spec.kind)
-	room.model.Parent = folder
-	rooms[spec.index] = {
+	room.model.Parent = self.folder
+	self.rooms[spec.index] = {
 		model = room.model,
 		origin = origin,
 		spec = spec,
@@ -234,22 +280,13 @@ local function buildRoom(spec: Spec, origin: CFrame)
 	}
 end
 
-local function insideBox(box: Box, position: Vector3): boolean
-	return position.X > box.min.X
-		and position.X < box.max.X
-		and position.Z > box.min.Z
-		and position.Z < box.max.Z
-		and position.Y > box.min.Y - 2
-		and position.Y < box.max.Y + 2
-end
-
 -- Silinecek odada kalan oyuncuları güvenli bir odaya taşır, sonra odayı siler.
-local function removeRoom(index: number, safeIndex: number)
-	local data = rooms[index]
+function RoomGenerator.removeRoom(self: RoomGenerator, index: number, safeIndex: number)
+	local data = self.rooms[index]
 	if not data then
 		return
 	end
-	local safe = RoomGenerator.spawnCFrame(safeIndex)
+	local safe = self:spawnCFrame(safeIndex)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -258,52 +295,42 @@ local function removeRoom(index: number, safeIndex: number)
 		end
 	end
 	data.model:Destroy()
-	rooms[index] = nil
+	self.rooms[index] = nil
 end
 
-function RoomGenerator.clear()
-	if folder then
-		folder:Destroy()
-	end
-	local newFolder = Instance.new("Folder")
-	newFolder.Name = "Rooms"
-	newFolder.Parent = workspace
-	folder = newFolder
-	rooms = {}
-	boxes = {}
-	heading = 0
-end
-
--- Yeni bir oyun için odaları sıfırlar; başlangıç odasıyla ilk odayı kurar. Doğma noktasını döndürür.
-function RoomGenerator.start(): CFrame
-	RoomGenerator.clear()
-	buildRoom(makeSpec(0, nil), RoomGenerator.Origin)
-	local first = rooms[0]
+-- Başlangıç odasıyla ilk odayı kurar. Doğma noktasını döndürür.
+function RoomGenerator.start(self: RoomGenerator): CFrame
+	self:buildRoom(self:makeSpec(0, nil), self.origin)
+	local first = self.rooms[0]
 	if first.nextSpec and first.exitCFrame then
-		buildRoom(first.nextSpec, first.exitCFrame)
+		self:buildRoom(first.nextSpec, nextOrigin(first.exitCFrame))
 	end
-	return RoomGenerator.spawnCFrame(0)
+	return self:spawnCFrame(0)
 end
 
 -- `number` numaralı odanın kapısı açıldı: sıradaki odayı kur, gerideki eski odaları sil.
-function RoomGenerator.advance(number: number)
-	local current = rooms[number]
-	if current and current.nextSpec and current.exitCFrame and not rooms[number + 1] then
-		buildRoom(current.nextSpec, current.exitCFrame)
+function RoomGenerator.advance(self: RoomGenerator, number: number)
+	local current = self.rooms[number]
+	if current and current.nextSpec and current.exitCFrame and not self.rooms[number + 1] then
+		self:buildRoom(current.nextSpec, nextOrigin(current.exitCFrame))
 	end
-	for index in rooms do
+	for index in self.rooms do
 		if index < number - Config.RoomsBehind then
-			removeRoom(index, number - Config.RoomsBehind)
+			self:removeRoom(index, number - Config.RoomsBehind)
 		end
 	end
 end
 
-function RoomGenerator.spawnCFrame(index: number): CFrame
-	local data = rooms[index]
-	if not data then
-		return RoomGenerator.Origin * CFrame.new(0, 4, -5)
-	end
-	return data.origin * CFrame.new(0, 4, -5)
+function RoomGenerator.spawnCFrame(self: RoomGenerator, index: number): CFrame
+	local data = self.rooms[index]
+	local origin = if data then data.origin else self.origin
+	return origin * CFrame.new(0, 4, -5)
+end
+
+function RoomGenerator.destroy(self: RoomGenerator)
+	self.destroyed = true
+	self.folder:Destroy()
+	self.rooms = {}
 end
 
 return RoomGenerator

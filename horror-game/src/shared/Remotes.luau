@@ -3,8 +3,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NAMES = {
 	"ToggleFlashlight", -- istemci -> sunucu: feneri aç/kapa
-	"Elevator", -- sunucu -> istemci: asansör iniş efekti
-	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı)
+	"Party", -- istemci -> sunucu: oda işlemleri (action, ...)
+	"PartyState", -- sunucu -> istemci: odanın son hali (ya da nil)
+	"PartyInvite", -- sunucu -> istemci: davet (partyId, davet edenin adı)
+	"Elevator", -- sunucu -> istemci: asansör kapanma animasyonu
+	"Notify", -- sunucu -> istemci: ekranda yazı (Text anahtarı, isteğe bağlı %s değeri)
 }
 
 local Remotes = {}

@@ -1,4 +1,4 @@
--- İstemci girişi: kontrolleri, feneri, ekran göstergelerini ve efektleri başlatır.
+-- İstemci girişi: kontrolleri, feneri, ekran göstergelerini, efektleri, E göstergesini ve lobi menüsünü başlatır.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -8,5 +8,7 @@ require(Client:WaitForChild("Controls")).init()
 require(Client:WaitForChild("Flashlight")).init()
 require(Client:WaitForChild("Hud")).init()
 require(Client:WaitForChild("Effects")).init()
+require(Client:WaitForChild("Prompts")).init()
+require(Client:WaitForChild("Menu")).init()
 
 print(`[{Config.GameName}] İstemci çalışıyor. Sürüm {Config.Version}`)

@@ -1,0 +1,1 @@
+-- Boş bırakıldı: Roblox'un varsayılan karakter seslerini (adım, zıplama) kapatır. Kendi seslerimiz ayrıca eklenecek.
