@@ -127,7 +127,7 @@ def cone(name, base, tip, r1, r2=0.0, segs=8):
     add_bm(name, bm)
 
 
-def sculpt(me, fn):
+def sculpt(me, fn, indexed=False):
     """Her noktayı kendi normali yönünde fn(konum) kadar iter (kabartma / çukur)."""
     n = len(me.vertices)
     co = [0.0] * (3 * n)
@@ -136,7 +136,7 @@ def sculpt(me, fn):
     me.vertices.foreach_get("normal", nor)
     for i in range(n):
         p = Vector(co[3 * i:3 * i + 3])
-        d = fn(p)
+        d = fn(p, i) if indexed else fn(p)
         if d:
             co[3 * i] += nor[3 * i] * d
             co[3 * i + 1] += nor[3 * i + 1] * d
@@ -420,16 +420,40 @@ def body_relief(p):
                     d += 0.04 * (1 - r) ** 0.5  # kürek kemikleri
         for s in (1, -1):
             d += 0.05 * g3(p, (0.22 * s, -0.08, 3.62), 0.07)  # kalça kemiği çıkıntısı
-    # kurumuş deri: boylamasına lifler ve buruşukluk
-    d += 0.012 * noise.noise(Vector((x * 28, y * 28, z * 2.5)))
-    d += 0.006 * noise.noise(p * 14)
+    return d + dry_skin(p)
+
+
+def dry_skin(p):
+    """Kurumuş deri: boylamasına kas lifleri, kırışıklar, kabarık damarlar, yer yer kabarcıklar."""
+    x, y, z = p
+    d = 0.018 * noise.noise(Vector((x * 22, y * 22, z * 2.2)))  # lifler
+    d += 0.012 * noise.noise(p * 9) + 0.007 * noise.noise(p * 21 + Vector((3, 1, 7)))  # kırışık
+    vein = 1 - abs(noise.noise(p * 5 + Vector((11, 5, 2))))
+    d += 0.016 * smoothstep(0.82, 0.97, vein)  # damarlar (ince kabarık çizgiler)
+    d += 0.03 * max(0.0, noise.noise(p * 11 + Vector((2, 9, 4))) - 0.55)  # yer yer kabarıklık
     return d
 
 
 verts = [n[0] for n in NODES]
 body = skin_mesh(verts, [(a, b) for a, b, _ in SEGS], [n[1] for n in NODES], levels=3)
-sculpt(body, body_relief)
-body = decimate(body, 24000)
+# ince yerlerde (parmak, ayak) pürüz yarıçapla orantılı azalır ki parmaklar bozulmasın
+vco = np.zeros(len(body.vertices) * 3)
+body.vertices.foreach_get("co", vco)
+vco = vco.reshape(-1, 3)
+best_d = np.full(len(vco), np.inf)
+local_r = np.full(len(vco), 0.12)
+for a_, b_, _ in SEGS:
+    A, Bp = np.array(NODES[a_][0]), np.array(NODES[b_][0])
+    ra, rb = min(NODES[a_][1]), min(NODES[b_][1])
+    ab = Bp - A
+    t = np.clip(((vco - A) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+    dist = np.linalg.norm(vco - (A + t[:, None] * ab), axis=1)
+    closer = dist < best_d
+    best_d = np.where(closer, dist, best_d)
+    local_r = np.where(closer, ra + (rb - ra) * t, local_r)
+skin_scale = np.clip(local_r / 0.11, 0.2, 1.0)
+sculpt(body, lambda p, i: body_relief(p) - dry_skin(p) * (1 - skin_scale[i]), indexed=True)
+body = decimate(body, 32000)
 
 # Grupları ayır: her yüz, en yakın kemik parçasının grubuna (yarıçapa göre ölçülü uzaklık)
 cen = np.zeros(len(body.polygons) * 3)
@@ -516,7 +540,7 @@ def skull_relief(p):
         d -= 0.04 * g3(p, temples[s], 0.12)
         d += 0.025 * g3(p, cheeks[s] + Vector((0, 0, 0.05)), 0.06)  # elmacık
         d -= 0.03 * g3(p, cheeks[s] - Vector((0, 0, 0.07)), 0.07)
-    d += 0.004 * noise.noise(p * 18)
+    d += 0.35 * dry_skin(p)
     return d
 
 
@@ -635,9 +659,27 @@ def material(kind):
         bsdf = m.node_tree.nodes.get("Principled BSDF")
         if bsdf:
             bsdf.inputs["Base Color"].default_value = (*COLORS[kind], 1)
-            bsdf.inputs["Roughness"].default_value = {"Skin": 0.7, "Mouth": 1.0, "Teeth": 0.45, "Blood": 0.35}.get(kind, 0.9)
+            bsdf.inputs["Roughness"].default_value = {"Teeth": 0.5, "Blood": 0.35}.get(kind, 1.0)
+            if kind not in ("Teeth", "Blood") and "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.15  # mat, parlamaz
         materials[kind] = m
     return materials[kind]
+
+
+def box_uv(me, scale=1.0):
+    """Kutu izdüşümüyle UV: Roblox malzemesinin (deride beton, kumaşta dokuma) pürüzü yüzeye otursun."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [i for i in range(3) if i != ax]
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv].uv = (co[a] * scale, co[b] * scale)
+    bm.to_mesh(me)
+    bm.free()
 
 
 skin_tex = bpy.data.textures.new("wrinkles", "CLOUDS")
@@ -652,11 +694,12 @@ for name, bm in sorted(parts.items()):
     kind = name.split("_")[1]
     if kind == "Skin":
         # Buruşuk, kurumuş deri
-        new = evaluate(me, [("DISPLACE", {"texture": skin_tex, "strength": 0.02, "texture_coords": "GLOBAL", "mid_level": 0.5})])
+        new = evaluate(me, [("DISPLACE", {"texture": skin_tex, "strength": 0.012, "texture_coords": "GLOBAL", "mid_level": 0.5})])
         bpy.data.meshes.remove(me)
         me = new
         me.name = name
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    box_uv(me)
     me.materials.append(material(kind))
     ob = bpy.data.objects.new(name, me)
     scene.collection.objects.link(ob)

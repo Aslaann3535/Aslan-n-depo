@@ -118,7 +118,7 @@ end
 local GROUPS = { Pelvis = true, Torso = true, Head = true, LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true }
 local JOINTS = { "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip" }
 local LOOK: { [string]: { Color3 | Enum.Material } } = {
-	Skin = { rgb(92, 80, 68), M.SmoothPlastic }, -- kurumuş, koyu gri-kahve deri
+	Skin = { rgb(92, 80, 68), M.Concrete }, -- kurumuş, koyu gri-kahve deri; mat ve pürüzlü (parlamaz)
 	Gown = { rgb(72, 68, 60), M.Fabric }, -- belde kalan paçavra
 	Bandage = { rgb(160, 145, 115), M.Fabric },
 	Blood = { rgb(70, 8, 6), M.SmoothPlastic },
