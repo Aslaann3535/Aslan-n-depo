@@ -19,8 +19,6 @@ def _draw(name: str, p: QPainter) -> None:  # 24x24 koordinat sistemi
     elif name == "duplicates":
         p.drawRoundedRect(r(8, 8, 12, 12), 2.5, 2.5)
         path = QPainterPath()
-        path.moveTo(16, 5); path.lineTo(16, 5.5)
-        path = QPainterPath()
         path.moveTo(5, 16); path.lineTo(5, 6.5); path.quadTo(5, 4, 7.5, 4); path.lineTo(16, 4)
         p.drawPath(path)
     elif name == "large":
